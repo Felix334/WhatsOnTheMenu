@@ -483,7 +483,7 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
   return (
     <div id={id} className={`${bgColorClass(bgColor)} ${RADIUS_CLASS[borderRadius] ?? "rounded-2xl"} ${elevated === false ? "border border-gray-200" : "shadow-xl"} ${DENSITY_TEXT[density] ?? ""} w-full py-6 sm:py-8 px-3 sm:px-6 md:px-10 transition-all scroll-mt-24`} style={bgColorStyle(bgColor)}>
       <div className="mb-8 pb-6">
-        <h3 style={{ ...headingStyle, ...colorStyle, textAlign: titleAlign || "center" }} className={`text-2xl sm:text-3xl md:text-4xl font-semibold break-words ${titleUppercase ? "uppercase tracking-widest" : "tracking-wide"}`}>
+        <h3 style={{ ...headingStyle, ...colorStyle, textAlign: titleAlign || "center" }} className={`text-2xl sm:text-3xl md:text-4xl font-semibold wrap-break-words ${titleUppercase ? "uppercase tracking-widest" : "tracking-wide"}`}>
           {title}
         </h3>
       </div>
@@ -911,7 +911,7 @@ const MenuClient = ({ serverData }) => {
               <div className="space-y-8 sm:space-y-12">
                 {categoryGroups.map((group) => (
                   <div key={group.id} className={`${RADIUS_CLASS[group.borderRadius] ?? "rounded-2xl"} shadow-sm p-3 sm:p-6 border border-amber-100 ${bgColorClass(group.color) || "bg-white"}`} style={bgColorStyle(group.color)}>
-                    <h2 style={{ ...(headingFont || menuFont ? { fontFamily: headingFont || menuFont } : {}), ...(group.fontColor ? { color: group.fontColor } : {}), textAlign: group.titleAlign ?? "left" }} className="text-xl sm:text-2xl font-semibold mb-4 sm:mb-6 pb-2 break-words">
+                    <h2 style={{ ...(headingFont || menuFont ? { fontFamily: headingFont || menuFont } : {}), ...(group.fontColor ? { color: group.fontColor } : {}), textAlign: group.titleAlign ?? "left" }} className="text-xl sm:text-2xl font-semibold mb-4 sm:mb-6 pb-2 wrap-break-words">
                       {group.name}
                     </h2>
                     <div className="space-y-8">

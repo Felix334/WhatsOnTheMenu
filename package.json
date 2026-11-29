@@ -53,6 +53,7 @@
     "jsonwebtoken": "^9.0.2",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.510.0",
+    "mailgun.js": "^14.1.1",
     "multer": "^2.0.2",
     "next": "^15.4.1",
     "next-auth": "^4.24.13",
