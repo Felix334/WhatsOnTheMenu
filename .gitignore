@@ -58,7 +58,3 @@ prisma/migrations/
 /test
 /Test
 
-# Admin
-./Admin
-Admin
-
