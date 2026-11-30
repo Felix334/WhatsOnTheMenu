@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { X } from "lucide-react";
 import { isTranslatedPath, locales, localizedPath, stripLocale, xDefaultLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
@@ -24,9 +25,17 @@ const STORAGE_KEY = "wiomm.langBannerDismissed";
  */
 export default function LanguageSuggestionBanner({ locale }) {
   const pathname = usePathname() || "/";
+  const { status } = useSession();
   const [target, setTarget] = useState(null);
 
   useEffect(() => {
+    // Eingeloggt gilt die Kontosprache (Middleware leitet darauf um) — ein
+    // Hinweis auf die Browsersprache wuerde dem nur widersprechen.
+    if (status !== "unauthenticated") {
+      setTarget(null);
+      return;
+    }
+
     let dismissed = false;
     try {
       dismissed = window.localStorage.getItem(STORAGE_KEY) === "1";
@@ -47,7 +56,7 @@ export default function LanguageSuggestionBanner({ locale }) {
     const suggestion = locales.includes(browserLang) ? browserLang : locale === xDefaultLocale ? null : xDefaultLocale;
 
     if (suggestion && suggestion !== locale) setTarget(suggestion);
-  }, [locale, pathname]);
+  }, [locale, pathname, status]);
 
   if (!target) return null;
 

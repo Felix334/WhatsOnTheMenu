@@ -1,13 +1,20 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { ROOT_DOMAIN, SUBDOMAIN_PATTERN, RESERVED_SUBDOMAINS, subdomainFromHostname } from "@/lib/schemas/subdomain";
-import { resolveLocaleRoute } from "@/i18n/config";
+import { isLocale, localizedPath, publicPageLocale, resolveLocaleRoute, stripLocale } from "@/i18n/config";
 
 // Host der Hauptseite (siehe metadataBase in den Root-Layouts)
 const MAIN_HOST = process.env.NODE_ENV === "production" ? `www.${ROOT_DOMAIN}` : ROOT_DOMAIN;
 
 function getSubdomain(req) {
   return subdomainFromHostname(req.headers.get("x-original-host") ?? req.headers.get("host"));
+}
+
+// NextAuth-Session-Cookie vorhanden? (Prod mit __Secure-Praefix, grosse JWTs
+// werden in .0/.1 … aufgeteilt.) Nur ein billiger Vorfilter — ob das Token
+// gueltig ist, entscheidet getToken.
+function hasSessionCookie(req) {
+  return req.cookies.getAll().some((c) => c.name.startsWith("next-auth.session-token") || c.name.startsWith("__Secure-next-auth.session-token"));
 }
 
 function rootUrl(req, pathname) {
@@ -52,10 +59,32 @@ export async function middleware(req) {
   // keine davon ist geschuetzt, daher hier vor den Rollenpruefungen.
   if (!pathname.startsWith("/api/")) {
     const route = resolveLocaleRoute(pathname);
-    if (route) {
+    if (route?.redirect) {
       const url = req.nextUrl.clone();
-      url.pathname = route.rewrite ?? route.redirect;
-      return route.rewrite ? NextResponse.rewrite(url) : NextResponse.redirect(url, 308);
+      url.pathname = route.redirect;
+      return NextResponse.redirect(url, 308);
+    }
+
+    // Eingeloggte Nutzer sehen die oeffentlichen Seiten in ihrer Kontosprache
+    // (User.language im JWT) — dieselbe Sprache wie im Dashboard. Ohne
+    // Session-Cookie wird gar kein Token gelesen: Besucher und Crawler (Google
+    // ist nie eingeloggt) bekommen weiter genau die angefragte URL, hreflang und
+    // Indexierung bleiben unberuehrt. 307 statt 308, weil die Weiterleitung vom
+    // Nutzer abhaengt und nicht gecacht werden darf.
+    const pageLocale = publicPageLocale(pathname);
+    if (pageLocale && hasSessionCookie(req)) {
+      const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+      if (token && isLocale(token.language) && token.language !== pageLocale) {
+        const url = req.nextUrl.clone();
+        url.pathname = localizedPath(stripLocale(pathname), token.language);
+        return NextResponse.redirect(url, 307);
+      }
+    }
+
+    if (route?.rewrite) {
+      const url = req.nextUrl.clone();
+      url.pathname = route.rewrite;
+      return NextResponse.rewrite(url);
     }
   }
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import de from "@/i18n/de";
+import { SIGNUP_LOCALE_COOKIE } from "@/i18n/config";
 
 export default function LoginForm({ renderLogin, t = de.auth, locale = "de" }) {
   const [isLoading, setIsLoading] = useState(false);
@@ -12,6 +13,10 @@ export default function LoginForm({ renderLogin, t = de.auth, locale = "de" }) {
     setIsLoading(true);
     setError("");
     try {
+      // Sprache der Seite, auf der die Anmeldung startet — wird beim ersten
+      // Login eines neuen Kontos als User.language uebernommen (jwt-Callback in
+      // src/lib/auth.ts). Kurzlebig, rein funktional, kein Tracking.
+      document.cookie = `${SIGNUP_LOCALE_COOKIE}=${encodeURIComponent(locale)}; path=/; max-age=600; samesite=lax`;
       // hl = Sprache von Googles eigener Anmeldeseite; sonst entscheidet das Google-Konto bzw. der Browser.
       const result = await signIn("google", { redirect: false }, { hl: locale });
       if (result?.url) {

@@ -6,6 +6,8 @@ import { PrismaAdapter } from '@next-auth/prisma-adapter';
 import { prisma } from 'src/lib/prisma';
 import { stripe } from 'src/lib/stripe';
 import { Subscription } from '@prisma/client';
+import { cookies } from 'next/headers';
+import { isLocale, SIGNUP_LOCALE_COOKIE } from 'src/i18n/config';
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -57,9 +59,23 @@ export const authOptions: NextAuthOptions = {
   ],
 
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user, trigger, isNewUser }) {
       if (user) {
         token.id = user.id;
+      }
+      // Neues Konto: Sprache der Seite uebernehmen, auf der die Anmeldung
+      // gestartet wurde (Cookie aus Anmelden.js), statt pauschal des DB-Defaults
+      // "de". Whitelist-Pruefung, weil der Cookie vom Client kommt.
+      if (user && isNewUser) {
+        try {
+          const jar = await cookies();
+          const signupLocale = jar.get(SIGNUP_LOCALE_COOKIE)?.value;
+          if (signupLocale && isLocale(signupLocale)) {
+            await prisma.user.update({ where: { id: user.id }, data: { language: signupLocale } });
+          }
+        } catch (err) {
+          console.error('Startsprache fuer neues Konto nicht gesetzt:', err);
+        }
       }
       if (user || trigger === 'update') {
         const userId = (user?.id ?? token.id) as string;

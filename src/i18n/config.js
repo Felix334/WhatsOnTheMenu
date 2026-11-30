@@ -69,6 +69,10 @@ export const localeNames = {
   en: "English",
 };
 
+// Cookie mit der Seitensprache beim Start der Anmeldung (Anmelden.js) — daraus
+// bekommt ein neues Konto seine erste User.language (jwt-Callback in auth.ts).
+export const SIGNUP_LOCALE_COOKIE = "wiomm.signupLocale";
+
 export function isLocale(value) {
   return locales.includes(value);
 }
@@ -144,6 +148,22 @@ export function resolveLocaleRoute(pathname) {
 
   // Praefixloser Pfad, der nicht der englischen URL entspricht: alte deutsche URL.
   return { redirect: localizedPath(neutral, LEGACY_UNPREFIXED_LOCALE) };
+}
+
+/**
+ * Sprache einer oeffentlichen, uebersetzten Seite anhand ihrer URL — oder null,
+ * wenn die URL keine solche Seite ist (Dashboards, Rechtsseiten, alte URLs,
+ * die resolveLocaleRoute ohnehin weiterleitet).
+ *   /pricing -> "en"   /de/pricing -> "de"   /Profil -> null   /en/pricing -> null
+ *
+ * Bewusst ohne Abhaengigkeiten: laeuft in der Edge-Runtime.
+ */
+export function publicPageLocale(pathname) {
+  const first = String(pathname).split("/").filter(Boolean)[0];
+  const neutral = stripLocale(pathname);
+  if (!isTranslatedPath(neutral)) return null;
+  if (isLocale(first)) return first === defaultLocale ? null : first;
+  return pathname === localizedPath(neutral, defaultLocale) ? defaultLocale : null;
 }
 
 /**

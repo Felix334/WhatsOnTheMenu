@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+Test
 
 # next.js
 /.next/
@@ -56,3 +57,8 @@ prisma/migrations/
 ## Tests
 /test
 /Test
+
+# Admin
+./Admin
+Admin
+

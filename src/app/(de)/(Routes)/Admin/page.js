@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
+import MessagesPanel from "./components/MessagesPanel";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { Menu, Users, Settings, Mail, Landmark, Plus, Calendar, Phone, MapPin, User, Store, HandCoinsIcon } from "lucide-react";
+import { Menu, Users, Settings, Mail, Landmark, Plus, Calendar, Phone, MapPin, User, Store, HandCoinsIcon, Copy } from "lucide-react";
 
 export default function AdminConsole() {
   /* ---------------- State ---------------- */
@@ -192,32 +193,74 @@ export default function AdminConsole() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>UUID</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {filtered.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>{u.name}</TableCell>
-
-                    <TableCell>{u.email}</TableCell>
-                    <TableCell>{u.role}</TableCell>
-                    <TableCell>{u.id}</TableCell>
-                    <TableCell>
-                      <Badge variant={u.subscriptionStatus === "active" ? "active" : "secondary"}></Badge>
-                    </TableCell>
+            <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Benutzer</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rolle</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">UUID</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+
+                <TableBody>
+                  {filtered.map((u) => (
+                    <TableRow key={u.id} className="group transition-colors hover:bg-muted/30">
+                      {/* Name + Email */}
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{u.name?.charAt(0).toUpperCase()}</div>
+                          <div className="flex min-w-0 flex-col">
+                            <span className="truncate font-medium leading-tight">{u.name}</span>
+                            <div className="flex items-center gap-1">
+                              <span className="truncate text-sm text-muted-foreground">{u.email}</span>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100" onClick={() => navigator.clipboard.writeText(u.email)}>
+                                <Copy className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Rolle */}
+                      <TableCell>
+                        <Badge variant="outline" className="rounded-md px-2 py-0.5 text-xs font-medium capitalize">
+                          {u.role?.toLowerCase()}
+                        </Badge>
+                      </TableCell>
+
+                      {/* UUID */}
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground" title={u.id}>
+                            {u.id.slice(0, 8)}…
+                          </code>
+                          <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100" onClick={() => navigator.clipboard.writeText(u.id)}>
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+
+                      {/* Status */}
+                      <TableCell>
+                        {u.subscriptionStatus === "active" ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 px-2.5 py-1 text-xs font-medium text-green-700 dark:text-green-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                            Aktiv
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
+                            Inaktiv
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -233,7 +276,7 @@ export default function AdminConsole() {
   }
 
   function renderMessages() {
-    return <div>Nachrichten (coming soon)</div>;
+    return <MessagesPanel />;
   }
 
   function renderFinances() {
