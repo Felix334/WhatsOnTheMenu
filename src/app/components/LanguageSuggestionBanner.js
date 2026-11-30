@@ -25,7 +25,9 @@ const STORAGE_KEY = "wiomm.langBannerDismissed";
  */
 export default function LanguageSuggestionBanner({ locale }) {
   const pathname = usePathname() || "/";
-  const { status } = useSession();
+  // Auf Gäste-Speisekarten gibt es absichtlich keinen SessionProvider
+  // (siehe Providers.js) — dann liefert useSession() undefined.
+  const status = useSession()?.status ?? "unauthenticated";
   const [target, setTarget] = useState(null);
 
   useEffect(() => {
