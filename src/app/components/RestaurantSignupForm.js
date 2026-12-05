@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { hasEqualOrHigherTier } from "@/lib/tierRank";
 import { createRegistrationSchema, SUPPORTED_COUNTRIES } from "@/lib/schemas/restaurant";
@@ -161,6 +162,14 @@ export default function RestaurantSignupForm({ t, locale }) {
     }
   };
 
+  // Absenden erst, wenn das ganze Formular gueltig ist. Die Liste darunter sagt
+  // dem Nutzer, warum der Button gesperrt ist — sonst wirkt er einfach kaputt.
+  // Die serverseitige Pruefung in der API bleibt davon unberuehrt.
+  const validation = schema.safeParse(restaurant);
+  const invalidFields = validation.success ? [] : [...new Set(validation.error.errors.map((e) => e.path[0]))];
+  const missing = [...invalidFields.map((f) => t.fields[f] ?? f), ...(isBusinessConfirmed ? [] : [t.incomplete.businessConsent])];
+  const canSubmit = missing.length === 0;
+
   const inputStyle = (field) => `w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${errors[field] ? "border-red-500 focus:ring-red-400" : "border-gray-300 focus:ring-amber-400"}`;
 
   return (
@@ -250,9 +259,19 @@ export default function RestaurantSignupForm({ t, locale }) {
                   <></>
                 ) : (
                   <>
-                    <button type="submit" disabled={!isBusinessConfirmed} className={`w-full font-semibold py-3 rounded-lg transition-all ${isBusinessConfirmed ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
+                    <button type="submit" disabled={!canSubmit} aria-describedby={canSubmit ? undefined : "signup-incomplete"} className={`w-full font-semibold py-3 rounded-lg transition-all ${canSubmit ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
                       {t.submit}
                     </button>
+
+                    {!canSubmit && (
+                      <div id="signup-incomplete" role="status" className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                        <AlertTriangle className="w-5 h-5 shrink-0 text-amber-500" aria-hidden="true" />
+                        <div>
+                          <p className="font-medium">{t.incomplete.title}</p>
+                          <p className="mt-1">{missing.join(", ")}</p>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Pro-Upgrade nur zeigen, wenn der Tarif auch buchbar ist.
                         Vorher stand hier ein Button mit festem Preis fuer einen

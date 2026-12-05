@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react";
 import { createRegistrationSchema, SUPPORTED_COUNTRIES } from "@/lib/schemas/restaurant";
 import { getCategoryOptions } from "@/i18n/categories";
 
@@ -87,7 +88,18 @@ export default function RestaurantCheckoutForm({ t, tShared, locale }) {
     }
   };
 
-  const isFormValid = () => schema.safeParse(restaurant).success;
+  // Absenden erst, wenn alles gueltig ist; die Liste unter dem Button sagt, was
+  // fehlt. Die Labels von Name/Restaurantname/Beschreibung weichen hier vom
+  // FreeTier-Formular ab, deshalb die eigene Zuordnung.
+  const fieldLabel = (f) => ({ ownerName: t.ownerName, restaurantName: t.restaurantName, description: t.shortDescription })[f] ?? tShared.fields[f] ?? f;
+  const validation = schema.safeParse(restaurant);
+  const invalidFields = validation.success ? [] : [...new Set(validation.error.errors.map((e) => e.path[0]))];
+  const missing = [
+    ...invalidFields.map(fieldLabel),
+    ...(isBusinessConfirmed ? [] : [tShared.incomplete.businessConsent]),
+    ...(withdrawalConsent ? [] : [tShared.incomplete.withdrawalConsent]),
+  ];
+  const canSubmit = missing.length === 0;
 
   const handleBusinessCheckout = async () => {
     setSubmitError(null);
@@ -218,12 +230,23 @@ export default function RestaurantCheckoutForm({ t, tShared, locale }) {
               <Button
                 type="button"
                 onClick={handleBusinessCheckout}
-                disabled={!isFormValid() || !isBusinessConfirmed || !withdrawalConsent}
+                disabled={!canSubmit}
+                aria-describedby={canSubmit ? undefined : "checkout-incomplete"}
                 className={`w-full font-semibold py-3 rounded-xl shadow-xl text-lg transition-all
-    ${isFormValid() && isBusinessConfirmed && withdrawalConsent ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}
+    ${canSubmit ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:from-indigo-600 hover:to-purple-700" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}
               >
                 {t.submit}
               </Button>
+
+              {!canSubmit && (
+                <div id="checkout-incomplete" role="status" className="mt-4 flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                  <AlertTriangle className="w-5 h-5 shrink-0 text-amber-500" aria-hidden="true" />
+                  <div>
+                    <p className="font-medium">{tShared.incomplete.title}</p>
+                    <p className="mt-1">{missing.join(", ")}</p>
+                  </div>
+                </div>
+              )}
             </div>
           </form>
         </CardContent>

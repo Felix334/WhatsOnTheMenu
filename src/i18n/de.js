@@ -468,6 +468,12 @@ const de = {
       category: "Kategorie auswählen",
       description: "Maximal 2-3 Sätze (höchstens 300 Zeichen)",
     },
+    // Hinweis unter dem gesperrten Absenden-Button — listet, was noch fehlt.
+    incomplete: {
+      title: "Bitte noch ausfüllen bzw. korrigieren:",
+      businessConsent: "Bestätigung als Unternehmer",
+      withdrawalConsent: "Zustimmung zu AGB und Widerrufsbelehrung",
+    },
   },
 
   // Business-Registrierung (kostenpflichtig, fuehrt direkt in den Stripe-Checkout).

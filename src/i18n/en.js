@@ -473,6 +473,12 @@ const en = {
       category: "Please choose a category",
       description: "Two to three sentences at most (300 characters)",
     },
+    // Hint below the disabled submit button — lists what is still missing.
+    incomplete: {
+      title: "Please complete or correct the following:",
+      businessConsent: "Confirmation that you act as a business",
+      withdrawalConsent: "Consent to the terms and withdrawal policy",
+    },
   },
 
   // Business registration (paid, goes straight into the Stripe checkout).

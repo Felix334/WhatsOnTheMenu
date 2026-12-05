@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { SessionContext } from "next-auth/react";
 import { X } from "lucide-react";
 import { isTranslatedPath, locales, localizedPath, stripLocale, xDefaultLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
@@ -26,8 +26,10 @@ const STORAGE_KEY = "wiomm.langBannerDismissed";
 export default function LanguageSuggestionBanner({ locale }) {
   const pathname = usePathname() || "/";
   // Auf Gäste-Speisekarten gibt es absichtlich keinen SessionProvider
-  // (siehe Providers.js) — dann liefert useSession() undefined.
-  const status = useSession()?.status ?? "unauthenticated";
+  // (siehe Providers.js). Nicht useSession() nehmen: das wirft ohne Provider
+  // im Dev-Modus einen Fehler (nur in Produktion liefert es undefined).
+  // Der Context direkt ist ohne Provider einfach undefined.
+  const status = useContext(SessionContext)?.status ?? "unauthenticated";
   const [target, setTarget] = useState(null);
 
   useEffect(() => {
