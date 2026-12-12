@@ -39,6 +39,7 @@ export const authOptions: NextAuthOptions = {
           GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            httpOptions: { timeout: 5000 },
             authorization: {
               params: { 
                 prompt: 'select_account consent' 

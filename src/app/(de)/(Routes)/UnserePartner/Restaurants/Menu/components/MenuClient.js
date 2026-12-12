@@ -12,21 +12,11 @@ import Link from "next/link";
 import { ALLERGENS } from "@/lib/allergens";
 import { AdditiveLegend, AdditiveMarks, DishTagBadges, VariantPriceList, dishPriceLabel } from "@/app/components/DishDetails";
 import { MenuBackgroundImage } from "@/app/components/MenuBackgroundImage";
+import { heroClass, heroStyle, navClass, navStyle } from "@/app/(de)/(Routes)/dashboard/components/menuStyle";
 
 // Warenkorb-Schlüssel: Gericht + gewählte Größe (eine Cola 0,3 l und eine
 // Cola 0,5 l sind zwei Positionen)
 const cartKey = (dishId, variantId) => `${dishId}|${variantId ?? ""}`;
-
-// ─── Hero-Farben ──────────────────────────────────────────────────────────────
-const HERO_COLOR_PRESETS = [
-  { key: "amber", gradient: "from-amber-700 via-orange-600 to-amber-600" },
-  { key: "green", gradient: "from-emerald-700 via-green-600 to-teal-600" },
-  { key: "blue", gradient: "from-blue-700 via-indigo-600 to-blue-600" },
-  { key: "red", gradient: "from-red-700 via-rose-600 to-red-500" },
-  { key: "purple", gradient: "from-purple-700 via-violet-600 to-purple-500" },
-  { key: "dark", gradient: "from-gray-900 via-gray-800 to-gray-700" },
-];
-const HERO_GRADIENT_MAP = Object.fromEntries(HERO_COLOR_PRESETS.map(({ key, gradient }) => [key, gradient]));
 
 // ─── Öffnungsstatus berechnen ──────────────────────────────────────────────────
 const DAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -60,7 +50,7 @@ const HeroSection = ({ restaurantData, menuFont, color }) => {
   if (process.env.NODE_ENV === "development") console.log("Zeige HeroColor:", color);
 
   return (
-    <div className={`w-full ${color?.startsWith("#") ? "" : `bg-linear-to-r ${HERO_GRADIENT_MAP[color] ?? HERO_GRADIENT_MAP.amber}`} text-white py-10 px-4 text-center`} style={color?.startsWith("#") ? { background: color } : {}}>
+    <div className={`w-full ${heroClass(color)} text-white py-10 px-4 text-center`} style={heroStyle(color)}>
       <p className="text-amber-200 uppercase tracking-widest text-xs font-semibold mb-2">Speisekarte</p>
       <h1 style={{ fontFamily: menuFont || undefined, color: restaurantData?.menu?.[0]?.heroTextColor }} className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-wide drop-shadow wrap-break-words">
         {restaurantData?.name || "Restaurant"}
@@ -611,7 +601,7 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
 };
 
 // ─── Category Nav ──────────────────────────────────────────────────────────────
-const CategoryNav = ({ categories, activeId }) => {
+const CategoryNav = ({ categories, activeId, navColor }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -632,7 +622,7 @@ const CategoryNav = ({ categories, activeId }) => {
   };
 
   return (
-    <nav className="sticky mt-1 sm:md-23 z-40 w-full bg-white/90 backdrop-blur-sm border-b shadow-sm">
+    <nav className={`sticky mt-1 sm:md-23 z-40 w-full border-b shadow-sm ${navClass(navColor)}`} style={navStyle(navColor)}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
         <ul className="hidden sm:flex flex-wrap gap-2 py-3 items-center">
           {categories.map((cat) => (
@@ -889,7 +879,7 @@ const MenuClient = ({ serverData }) => {
       {menuFont && <link href={GOOGLE_FONTS_URL} rel="stylesheet" />}
       <Header name={name} activePage={activePage} setActivePage={setActivePage} hasEvents={calendarEntries.length > 0} eventCount={calendarEntries.length} />
       <HeroSection restaurantData={serverData} menuFont={menuFont} color={heroColor} />
-      {activePage === "menu" && categoryGroups.length > 0 && <CategoryNav categories={categoryGroups.flatMap((g) => g.categories ?? [])} activeId={activeId} />}
+      {activePage === "menu" && categoryGroups.length > 0 && <CategoryNav categories={categoryGroups.flatMap((g) => g.categories ?? [])} activeId={activeId} navColor={menuEntry?.navColor} />}
 
       {activePage === "info" ? (
         <InfoPage restaurantData={serverData} />

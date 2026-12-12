@@ -79,6 +79,7 @@ async function main(userId) {
                 density: true,
                 heroColor: true,
                 heroTextColor: true,
+                navColor: true,
                 bgImage: true,
                 themeSnapshot: true,
                 createdAt: true,

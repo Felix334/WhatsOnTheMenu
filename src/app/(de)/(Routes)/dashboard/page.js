@@ -40,7 +40,8 @@ import { MoveDishDialog } from "./components/moveDish";
 import { clearDraft, formatDraftAge, loadDraft, saveDraft } from "./components/draftStorage";
 import { applyPriceChange } from "@/lib/priceRules";
 import { tierLabel } from "@/lib/tierLabels";
-import { HERO_COLOR_PRESETS, RADIUS_CLASS, heroClass, heroStyle } from "./components/menuStyle";
+import { HERO_COLOR_PRESETS, HERO_NONE, RADIUS_CLASS, heroClass, heroStyle } from "./components/menuStyle";
+import { CategoryNavBar } from "./components/categoryNavBar";
 import { MenuBackgroundImage } from "@/app/components/MenuBackgroundImage";
 import { useUiLanguage } from "@/app/components/useUiLanguage";
 import UiLanguageSwitcher from "@/app/components/UiLanguageSwitcher";
@@ -127,6 +128,10 @@ export default function PageBuilder() {
   const [heroTextColor, setHeroTextColor] = useState("#ffffff");
   const [savingHero, setSavingHero] = useState(false);
   const heroBaselineRef = useRef({ name: "", description: "", heroColor: null, heroTextColor: "#ffffff" });
+  // Kategorien-Leiste: eigener Speichern-Knopf, daher eigene Baseline
+  const [navColor, setNavColor] = useState(null);
+  const [savingNav, setSavingNav] = useState(false);
+  const navBaselineRef = useRef(null);
   const [Limit, setLimit] = useState({});
   const [exeedCatLimit, setExeedCatLimit] = useState(false);
   const [exeedDishLimit, setExeedDishLimit] = useState(false);
@@ -198,7 +203,36 @@ export default function PageBuilder() {
     setHeroColor(heroColorVal);
     setHeroTextColor(heroTextColorVal);
     heroBaselineRef.current = { name, description, heroColor: heroColorVal, heroTextColor: heroTextColorVal };
+
+    const navColorVal = serverData?.userData?.restaurant?.menu?.[0]?.navColor || null;
+    setNavColor(navColorVal);
+    navBaselineRef.current = navColorVal;
   }, [serverData]);
+
+  // Gibt true zurück, wenn gespeichert (oder nichts zu tun) war.
+  const saveNavColor = async () => {
+    const restaurantId = serverData?.userData?.restaurant?.id;
+    if (!restaurantId) return false;
+    if (navColor === navBaselineRef.current) return true;
+
+    setSavingNav(true);
+    try {
+      const res = await fetch("/api/user/profil/updateHero", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, navColor }),
+      });
+      if (!res.ok) throw new Error(t.common.saveError);
+      navBaselineRef.current = navColor;
+      toast.success(tp.categoryNavSaved);
+      return true;
+    } catch (err) {
+      toast.error(t.common.errorPrefix + err.message);
+      return false;
+    } finally {
+      setSavingNav(false);
+    }
+  };
 
   const saveHero = async () => {
     const restaurantId = serverData?.userData?.restaurant?.id;
@@ -1157,6 +1191,13 @@ export default function PageBuilder() {
             {/* Hintergrundfarbe */}
             <p className="text-xs text-white/60 uppercase tracking-widest">{tp.bgColor}</p>
             <div className="flex flex-wrap justify-center gap-2">
+              <button
+                title={t.colors.none}
+                aria-label={t.colors.none}
+                onClick={() => setHeroColor(HERO_NONE)}
+                className={`w-8 h-8 rounded-full border-4 transition-all ${heroColor === HERO_NONE ? "border-white scale-110 shadow-lg" : "border-white/30 hover:border-white/70"}`}
+                style={{ background: "repeating-conic-gradient(#d1d5db 0% 25%, #ffffff 0% 50%) 50% / 10px 10px" }}
+              />
               {HERO_COLOR_PRESETS.map(({ key, gradient }) => (
                 <button key={key} title={t.colors[key]} onClick={() => setHeroColor(key)} className={`w-8 h-8 rounded-full bg-linear-to-br ${gradient} border-4 transition-all ${heroColor === key ? "border-white scale-110 shadow-lg" : "border-white/30 hover:border-white/70"}`} />
               ))}
@@ -1233,6 +1274,20 @@ export default function PageBuilder() {
           </button>
         )}
       </div>
+
+      {categoryGroups.length > 0 && (
+        <CategoryNavBar
+          categories={categoryGroups.flatMap((g) => g.categories ?? [])}
+          navColor={navColor}
+          setNavColor={setNavColor}
+          onSave={saveNavColor}
+          onCancel={() => setNavColor(navBaselineRef.current)}
+          saving={savingNav}
+          swatches={HERO_SWATCHES}
+          allowCustom={allowPremiumColor}
+          t={t}
+        />
+      )}
 
       {/* Mit Hintergrundbild keine Hintergrundfarbe hier — sie würde das Bild verdecken
           (das Bild liegt als feste Ebene im äußeren Wrapper, wie in der Gastansicht). */}

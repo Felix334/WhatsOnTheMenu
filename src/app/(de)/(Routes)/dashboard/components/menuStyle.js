@@ -15,13 +15,31 @@ export const HERO_COLOR_PRESETS = [
 
 export const HERO_GRADIENT_MAP = Object.fromEntries(HERO_COLOR_PRESETS.map(({ key, gradient }) => [key, gradient]));
 
-// Kopfbereich: Hex-Wert → inline background, sonst Verlauf aus den Presets.
+// "Kein Hintergrund": Kopfbereich bleibt transparent, Kartenfarbe bzw.
+// Hintergrundbild scheinen durch. Muss in api/user/profil/updateHero erlaubt sein.
+export const HERO_NONE = "none";
+
+// Kopfbereich: Hex-Wert → inline background, "none" → transparent, sonst Verlauf aus den Presets.
 export function heroClass(heroColor) {
-  return heroColor?.startsWith("#") ? "" : `bg-linear-to-r ${HERO_GRADIENT_MAP[heroColor] ?? HERO_GRADIENT_MAP.amber}`;
+  if (heroColor === HERO_NONE || heroColor?.startsWith("#")) return "";
+  return `bg-linear-to-r ${HERO_GRADIENT_MAP[heroColor] ?? HERO_GRADIENT_MAP.amber}`;
 }
 
 export function heroStyle(heroColor) {
   return heroColor?.startsWith("#") ? { background: heroColor } : {};
+}
+
+// Kategorien-Leiste (CategoryNav der Gastansicht, Vorschau im Editor):
+// null = Standard, "none" = kein Hintergrund, sonst Hex-Farbe.
+export const NAV_NONE = "none";
+
+export function navClass(navColor) {
+  if (navColor === NAV_NONE || navColor?.startsWith("#")) return "";
+  return "bg-white/90 backdrop-blur-sm";
+}
+
+export function navStyle(navColor) {
+  return navColor?.startsWith("#") ? { background: navColor } : {};
 }
 
 export const RADIUS_CLASS = { none: "rounded-none", sm: "rounded-lg", md: "rounded-xl", xl: "rounded-3xl" };

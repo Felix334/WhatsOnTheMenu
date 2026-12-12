@@ -27,6 +27,7 @@ export async function getRestaurantMenuData(restaurantID) {
           density: true,
           heroColor: true,
           heroTextColor: true,
+          navColor: true,
           bgImage: true,
           createdAt: true,
           updatedAt: true,

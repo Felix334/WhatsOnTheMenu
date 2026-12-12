@@ -31,6 +31,7 @@ const dashboard = {
 
   // Farbnamen der Farbauswahl im Kopfbereich (Profil/page.js)
   colors: {
+    none: "Kein Hintergrund",
     white: "Weiß",
     lightGray: "Hellgrau",
     gray: "Grau",
@@ -80,6 +81,10 @@ const dashboard = {
     dishLimitReachedDot: "Gericht-Limit ({limit}) erreicht.",
     heroSaved: "Header gespeichert!",
     editHero: "Header bearbeiten",
+    editCategoryNav: "Kategorien-Leiste gestalten",
+    categoryNavColor: "Hintergrund der Kategorien-Leiste",
+    navColorDefault: "Standard",
+    categoryNavSaved: "Kategorien-Leiste gespeichert!",
     restaurantNamePlaceholder: "Restaurant Name",
     heroDescriptionPlaceholder: "Kurze Beschreibung (z.B. Authentische italienische Küche)",
     bgColor: "Hintergrundfarbe",

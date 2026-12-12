@@ -229,6 +229,9 @@ model Menu {
   density       String?
   heroColor     String?
   heroTextColor String?
+  /// Hintergrund der Kategorien-Leiste der Gastansicht: null = Standard (weiß, halbtransparent),
+  /// "none" = kein Hintergrund, sonst Hex-Farbe. Regeln: api/user/profil/updateHero
+  navColor      String?
   /// Pfad des Hintergrundbilds im Supabase-Bucket "menu-images" (nicht die URL),
   /// z. B. restaurants/<restaurantId>/background/<uuid>.webp. Regeln: src/lib/schemas/menuImage.js
   bgImage       String?

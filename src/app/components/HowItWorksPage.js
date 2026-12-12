@@ -41,10 +41,10 @@ export default function HowItWorksPage({ dict, locale }) {
           </h1>
           <p className="text-lg text-white/70 mb-8 max-w-xl mx-auto">{t.hero.subtitle}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <DynamicLinkButton size="lg" href={signupHref} className="bg-yellow-400 text-gray-900 hover:bg-yellow-300 font-semibold shadow-lg">
+            <DynamicLinkButton size="lg" href={signupHref} className="bg-yellow-400 text-gray-900 hover:bg-yellow-600 font-semibold shadow-lg">
               {t.hero.ctaPrimary}
             </DynamicLinkButton>
-            <DynamicLinkButton size="lg" variant="outline" href={pricingHref} className="border-white/50 text-white hover:bg-white/10">
+            <DynamicLinkButton size="lg" variant="outline" href={pricingHref} className="border-white/50 hover:bg-white/50">
               {t.hero.ctaSecondary}
             </DynamicLinkButton>
           </div>

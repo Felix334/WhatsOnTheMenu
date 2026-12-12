@@ -25,6 +25,7 @@ const dashboard = {
   },
 
   colors: {
+    none: "No background",
     white: "White",
     lightGray: "Light grey",
     gray: "Grey",
@@ -73,6 +74,10 @@ const dashboard = {
     dishLimitReachedDot: "Dish limit ({limit}) reached.",
     heroSaved: "Header saved!",
     editHero: "Edit header",
+    editCategoryNav: "Style category bar",
+    categoryNavColor: "Category bar background",
+    navColorDefault: "Default",
+    categoryNavSaved: "Category bar saved!",
     restaurantNamePlaceholder: "Restaurant name",
     heroDescriptionPlaceholder: "Short description (e.g. Authentic Italian cooking)",
     bgColor: "Background colour",
