@@ -503,7 +503,6 @@ const de = {
     contactTitle: "Kontakt",
     contactText: "Fragen zur Plattform, zu einem Tarif oder ein Problem mit Ihrer Speisekarte? Schreiben Sie einfach.",
     email: "support@whatisonmymenu.com",
-    phone: "+49 1577 0426034",
     legalTitle: "Rechtliches",
     legalText: "Anbieterkennzeichnung, Anschrift und Verantwortlicher nach § 18 Abs. 2 MStV stehen im Impressum.",
     imprintLink: "Zum Impressum",

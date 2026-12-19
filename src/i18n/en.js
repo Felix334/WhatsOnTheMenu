@@ -507,7 +507,6 @@ const en = {
     contactTitle: "Contact",
     contactText: "Questions about the platform, a plan, or trouble with your menu? Just get in touch.",
     email: "support@whatisonmymenu.com",
-    phone: "+49 1577 0426034",
     legalTitle: "Legal",
     legalText: "Provider details, postal address and the person responsible under § 18(2) MStV are listed in the legal notice.",
     imprintLink: "View legal notice",
