@@ -1,0 +1,116 @@
+// Feste Texte der Gaeste-Speisekarte (MenuClient.js). Gleiche Schluessel wie
+// guestMenu.en.js. Die Sprache kommt aus dem Browser des Gastes, nicht aus der
+// URL — siehe useGuestLocale in MenuClient.js. Platzhalter ueber fmt/plural.
+const guestMenu = {
+  dateLocale: "de-DE",
+  pricingPath: "/de/pricing",
+
+  header: {
+    home: "Homepage",
+    homeAria: "Zur Homepage",
+    menu: "Speisekarte",
+    info: "Informationen",
+    events: "Aktionen",
+  },
+  hero: {
+    eyebrow: "Speisekarte",
+    openNow: "Jetzt geöffnet",
+    closed: "Derzeit geschlossen",
+  },
+  hours: "{open} – {close} Uhr",
+  days: {
+    monday: "Montag",
+    tuesday: "Dienstag",
+    wednesday: "Mittwoch",
+    thursday: "Donnerstag",
+    friday: "Freitag",
+    saturday: "Samstag",
+    sunday: "Sonntag",
+  },
+  // Umschalter im Header: zeigt die jeweils andere Sprache
+  languageSwitch: { label: "EN", aria: "Switch to English" },
+  googleReview: "Google-Bewertung",
+  closedDay: "Geschlossen",
+  info: {
+    title: "Informationen",
+    address: "Adresse:",
+    openingHours: "Öffnungszeiten",
+  },
+  events: {
+    title: "Aktionen & Events",
+    subtitle: "Alles, was gerade bei uns läuft oder demnächst ansteht.",
+    empty: "Aktuell keine Aktionen oder Events.",
+    groups: {
+      active: "Aktuell laufend",
+      today: "Heute",
+      tomorrow: "Morgen",
+      thisWeek: "Diese Woche",
+      upcoming: "Demnächst",
+    },
+    lastDay: "Letzter Tag",
+    daysLeftOne: "Läuft noch {n} Tag",
+    daysLeftOther: "Läuft noch {n} Tage",
+    today: "Heute",
+    startsToday: "Startet heute",
+    tomorrow: "Morgen",
+    startsTomorrow: "Startet morgen",
+    starts: "Startet {date}",
+    allDay: "Ganztägig",
+    time: "{start}–{end} Uhr",
+    types: {
+      promotion: "Aktion",
+      event: "Event",
+      specialDish: "Tagesgericht",
+    },
+  },
+  allergens: {
+    legend: "Allergene & Zusatzstoffe",
+    filter: "Allergen-Filter",
+    active: "({n} aktiv)",
+    filterHint: "Wähle aus, was du nicht verträgst — Gerichte mit diesen Allergenen werden ausgeblendet:",
+    without: "ohne {name}",
+    reset: "Filter zurücksetzen",
+    hiddenOne: "{n} Gericht durch den Allergen-Filter ausgeblendet",
+    hiddenOther: "{n} Gerichte durch den Allergen-Filter ausgeblendet",
+  },
+  dish: {
+    unavailable: "Nicht verfügbar",
+    special: "🍽️ Heute im Angebot",
+    colDishes: "Speisen",
+    colPrice: "Preis",
+    add: "{label} hinzufügen",
+    remove: "{label} entfernen",
+  },
+  chooseCategory: "Kategorie wählen",
+  noCategories: "Keine Kategorien gefunden",
+  cart: {
+    itemsOne: "{n} Artikel",
+    itemsOther: "{n} Artikel",
+    order: "Bestellen →",
+  },
+  order: {
+    table: "Tisch",
+    chooseDishes: "Wähle deine Gerichte aus",
+    title: "Bestellung bestätigen",
+    total: "Gesamt",
+    note: "Anmerkung (optional)",
+    notePlaceholder: "z.B. ohne Zwiebeln...",
+    cancel: "Abbrechen",
+    sending: "Wird gesendet...",
+    submit: "Jetzt bestellen",
+    error: "Fehler beim Bestellen",
+  },
+  qr: {
+    title: "Bestellung aufgegeben!",
+    hint: "Tisch {n} · Zeige diesen QR-Code der Bedienung",
+    scanHint: "Die Bedienung scannt den Code um deine Bestellung zu sehen",
+    review: "⭐ Gefällt es dir hier? Bewerte uns auf Google",
+    close: "Schließen",
+  },
+  footer: {
+    credit: "Digitale Speisekarte per QR-Code – erstellt mit",
+    cta: "Kostenlose digitale Speisekarte für dein Restaurant",
+  },
+};
+
+export default guestMenu;

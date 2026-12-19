@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getDictionary } from "@/i18n";
+import { getDictionary, isLocale } from "@/i18n";
+import { browserLocale, UI_LOCALE_ATTR } from "@/i18n/browserLocale";
 
 const COOKIE_NAME = "cookieConsent";
 
@@ -11,9 +12,29 @@ const COOKIE_NAME = "cookieConsent";
  * Cookie-Hinweis. Reiner Hinweis, keine Einwilligung — es gibt nur technisch
  * notwendige Cookies (siehe /privacy, Abschnitt 5). Erscheint erst nach dem
  * Mount, damit er in keinem Prerender-HTML landet.
+ *
+ * Sprache, in dieser Reihenfolge:
+ *  1. Setzt die Seite data-ui-locale auf <html> (Gaeste-Speisekarte, inkl. vom
+ *     Gast gewaehlter Sprache), gilt das — auch wenn es sich spaeter aendert.
+ *  2. followBrowser (deutsches Layout: Dashboard, Rechtsseiten …): Browser-Sprache.
+ *  3. Sonst `locale` — die uebersetzten Seiten geben ihre URL-Sprache mit.
  */
-export default function CookieBanner({ locale = "de" }) {
+export default function CookieBanner({ locale = "de", followBrowser = false }) {
   const [show, setShow] = useState(false);
+  const [lang, setLang] = useState(locale);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => {
+      const pageLocale = root.getAttribute(UI_LOCALE_ATTR);
+      if (isLocale(pageLocale)) setLang(pageLocale);
+      else setLang(followBrowser ? browserLocale() : locale);
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: [UI_LOCALE_ATTR] });
+    return () => observer.disconnect();
+  }, [locale, followBrowser]);
 
   useEffect(() => {
     const consent = document.cookie.split("; ").some((row) => row.startsWith(`${COOKIE_NAME}=`));
@@ -28,7 +49,7 @@ export default function CookieBanner({ locale = "de" }) {
 
   if (!show) return null;
 
-  const t = getDictionary(locale).cookieBanner;
+  const t = getDictionary(lang).cookieBanner;
 
   return (
     // Optik an die Seite angelehnt: dunkel wie der Sprach-Hinweis, Gelb wie die

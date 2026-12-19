@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,61 @@ import { ALLERGENS } from "@/lib/allergens";
 import { AdditiveLegend, AdditiveMarks, DishTagBadges, VariantPriceList, dishPriceLabel } from "@/app/components/DishDetails";
 import { MenuBackgroundImage } from "@/app/components/MenuBackgroundImage";
 import { heroClass, heroStyle, navClass, navStyle } from "@/app/(de)/(Routes)/dashboard/components/menuStyle";
+import guestDe from "@/i18n/guestMenu.de";
+import guestEn from "@/i18n/guestMenu.en";
+import { fmt, plural } from "@/i18n/format";
+import { browserLocale, UI_LOCALE_ATTR } from "@/i18n/browserLocale";
+
+// ─── Sprache der Gästeansicht ──────────────────────────────────────────────────
+// Kommt aus dem Browser des Gastes (Deutsch, wenn der Browser Deutsch bevorzugt,
+// sonst Englisch) — es sei denn, der Gast hat im Header umgestellt; diese Wahl
+// liegt im localStorage und hat Vorrang. Bewusst erst nach dem Hydrieren — die Seite ist per ISR für
+// alle gleich gecacht (deutsch), ein Accept-Language-Lesen auf dem Server würde
+// sie dynamisch machen. Englische Gäste sehen deshalb kurz die deutsche Fassung.
+const GUEST_TEXTS = { de: guestDe, en: guestEn };
+const GuestLocaleContext = createContext({ locale: "de", t: guestDe, chooseLocale: () => {} });
+const useGuestText = () => useContext(GuestLocaleContext);
+const GUEST_LOCALE_KEY = "menuLocale";
+
+function useGuestLocale() {
+  const [locale, setLocale] = useState("de");
+
+  useEffect(() => {
+    let stored = null;
+    try {
+      stored = localStorage.getItem(GUEST_LOCALE_KEY);
+    } catch {
+      // localStorage gesperrt (z. B. privater Modus) — dann eben Browser-Sprache
+    }
+    setLocale(Object.hasOwn(GUEST_TEXTS, stored ?? "") ? stored : browserLocale());
+  }, []);
+
+  // <html lang> fuer Screenreader, das Attribut fuer den Cookie-Banner
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.setAttribute(UI_LOCALE_ATTR, locale);
+  }, [locale]);
+
+  // Beim Verlassen der Karte (Client-Navigation) wieder auf das deutsche Layout
+  useEffect(
+    () => () => {
+      document.documentElement.lang = "de";
+      document.documentElement.removeAttribute(UI_LOCALE_ATTR);
+    },
+    [],
+  );
+
+  const chooseLocale = useCallback((next) => {
+    try {
+      localStorage.setItem(GUEST_LOCALE_KEY, next);
+    } catch {}
+    setLocale(next);
+  }, []);
+
+  return [locale, chooseLocale];
+}
+
+const allergenName = (a, locale) => (locale === "de" ? a?.name : (a?.nameEn ?? a?.name));
 
 // Warenkorb-Schlüssel: Gericht + gewählte Größe (eine Cola 0,3 l und eine
 // Cola 0,5 l sind zwei Positionen)
@@ -30,7 +85,7 @@ function getOpenStatus(openingHours) {
   const [ch, cm] = (day.close || "00:00").split(":").map(Number);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const isOpen = nowMin >= oh * 60 + om && nowMin < ch * 60 + cm;
-  return { isOpen, todayHours: `${day.open} – ${day.close} Uhr` };
+  return { isOpen, todayHours: { open: day.open, close: day.close } };
 }
 
 // ─── Social Icons ─────────────────────────────────────────────────────────────
@@ -41,17 +96,18 @@ const SOCIAL_ICONS = [
   { key: "twitter", label: "X", icon: "𝕏" },
   { key: "whatsapp", label: "WhatsApp", icon: "💬" },
   { key: "website", label: "Website", icon: "🌐" },
-  { key: "google", label: "Google-Bewertung", icon: "⭐" },
+  { key: "google", label: null, icon: "⭐" }, // Label aus dem Wörterbuch (t.googleReview)
 ];
 
 // ─── Hero-Banner ───────────────────────────────────────────────────────────────
 const HeroSection = ({ restaurantData, menuFont, color }) => {
+  const { t } = useGuestText();
   const { isOpen, todayHours } = getOpenStatus(restaurantData?.openingHours);
   if (process.env.NODE_ENV === "development") console.log("Zeige HeroColor:", color);
 
   return (
     <div className={`w-full ${heroClass(color)} text-white py-10 px-4 text-center`} style={heroStyle(color)}>
-      <p className="text-amber-200 uppercase tracking-widest text-xs font-semibold mb-2">Speisekarte</p>
+      <p className="text-amber-200 uppercase tracking-widest text-xs font-semibold mb-2">{t.hero.eyebrow}</p>
       <h1 style={{ fontFamily: menuFont || undefined, color: restaurantData?.menu?.[0]?.heroTextColor }} className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-wide drop-shadow wrap-break-words">
         {restaurantData?.name || "Restaurant"}
       </h1>
@@ -63,9 +119,9 @@ const HeroSection = ({ restaurantData, menuFont, color }) => {
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
         <span className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold ${isOpen ? "bg-green-500/80 text-white" : "bg-black/30 text-amber-200"}`}>
           <span className={`inline-block w-2 h-2 rounded-full ${isOpen ? "bg-white animate-pulse" : "bg-amber-400"}`} />
-          {isOpen ? "Jetzt geöffnet" : "Derzeit geschlossen"}
+          {isOpen ? t.hero.openNow : t.hero.closed}
         </span>
-        {todayHours && <span className="text-amber-100">{todayHours}</span>}
+        {todayHours && <span className="text-amber-100">{fmt(t.hours, todayHours)}</span>}
       </div>
 
       {/* Social Media Links */}
@@ -74,7 +130,7 @@ const HeroSection = ({ restaurantData, menuFont, color }) => {
           {SOCIAL_ICONS.filter(({ key }) => restaurantData.socialLinks[key]).map(({ key, label, icon }) => (
             <a key={key} href={restaurantData.socialLinks[key]} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition-all">
               <span>{icon}</span>
-              <span>{label}</span>
+              <span>{label ?? t.googleReview}</span>
             </a>
           ))}
         </div>
@@ -85,41 +141,42 @@ const HeroSection = ({ restaurantData, menuFont, color }) => {
 
 const Header = ({ name, activePage, setActivePage, hasEvents, eventCount }) => {
   const router = useRouter();
+  const { t, locale, chooseLocale } = useGuestText();
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
       <div className="max-w-7xl mx-auto px-2 sm:px-6 md:px-8 py-2 flex items-center h-12 gap-1">
         {/* Linke Seite: gleiche flex-1 wie rechts, damit die Tabs exakt zentriert bleiben */}
-        <div className="flex-1 flex justify-start min-w-0">
-          <Link href={{ pathname: "https://www.whatisonmymenu.com", query: { ...router.query } }} prefetch={false} className="inline-flex items-center gap-2 px-2 sm:px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900" aria-label="Zur Homepage">
+        <div className="flex-1 flex justify-start shrink-0">
+          <Link href={{ pathname: "https://www.whatisonmymenu.com", query: { ...router.query } }} prefetch={false} className="inline-flex items-center gap-2 px-1.5 sm:px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900" aria-label={t.header.homeAria}>
             <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
             </svg>
-            <span className="hidden md:inline">Homepage</span>
+            <span className="hidden md:inline">{t.header.home}</span>
           </Link>
         </div>
-        <nav className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 shrink-0">
+        <nav className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 min-w-0 overflow-x-auto [scrollbar-width:none]">
           <button
             onClick={() => setActivePage("menu")}
-            className={`px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
+            className={`shrink-0 px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
               ${activePage === "menu" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
           >
-            Speisekarte
+            {t.header.menu}
           </button>
           <button
             onClick={() => setActivePage("info")}
-            className={`px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
+            className={`shrink-0 px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
               ${activePage === "info" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
           >
-            Informationen
+            {t.header.info}
           </button>
 
           <button
             onClick={() => setActivePage("events")}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
+            className={`shrink-0 flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200
                 ${activePage === "events" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
           >
-            Aktionen
+            {t.header.events}
             {hasEvents ? (
               <>
                 <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">{eventCount}</span>
@@ -129,38 +186,33 @@ const Header = ({ name, activePage, setActivePage, hasEvents, eventCount }) => {
             )}
           </button>
         </nav>
-        <div className="flex-1" aria-hidden="true" />
+        <div className="flex-1 flex justify-end shrink-0">
+          <button type="button" onClick={() => chooseLocale(locale === "de" ? "en" : "de")} aria-label={t.languageSwitch.aria} className="px-1.5 sm:px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900">
+            {t.languageSwitch.label}
+          </button>
+        </div>
       </div>
     </header>
   );
 };
 // ─── Öffnungszeiten-Anzeige ────────────────────────────────────────────────────
-const DAYS_DE = [
-  { key: "monday", label: "Montag" },
-  { key: "tuesday", label: "Dienstag" },
-  { key: "wednesday", label: "Mittwoch" },
-  { key: "thursday", label: "Donnerstag" },
-  { key: "friday", label: "Freitag" },
-  { key: "saturday", label: "Samstag" },
-  { key: "sunday", label: "Sonntag" },
-];
+const WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 const OpeningHoursDisplay = ({ hours }) => {
+  const { t } = useGuestText();
   if (!hours || Object.keys(hours).length === 0) return <span className="text-gray-400">–</span>;
   return (
     <div className="space-y-1 text-sm">
-      {DAYS_DE.map(({ key, label }) => {
+      {WEEK_DAYS.map((key) => {
         const day = hours[key];
         if (!day) return null;
         return (
           <div key={key} className="flex gap-3">
-            <span className="w-28 text-gray-500 font-medium">{label}</span>
+            <span className="w-28 text-gray-500 font-medium">{t.days[key]}</span>
             {day.closed ? (
-              <span className="text-gray-400">Geschlossen</span>
+              <span className="text-gray-400">{t.closedDay}</span>
             ) : (
-              <span>
-                {day.open} – {day.close} Uhr
-              </span>
+              <span>{fmt(t.hours, { open: day.open, close: day.close })}</span>
             )}
           </div>
         );
@@ -171,18 +223,19 @@ const OpeningHoursDisplay = ({ hours }) => {
 
 // ─── Informationen Page ────────────────────────────────────────────────────────
 const InfoPage = ({ restaurantData }) => {
+  const { t } = useGuestText();
   const loc = restaurantData.locations?.[0];
   return (
     <div className="w-full max-w-3xl mx-auto py-10 px-4 space-y-6">
       <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
         {/* Adresse */}
         <div>
-          <h2 className="text-2xl font-serif font-semibold mb-4 border-b pb-3">Informationen</h2>
+          <h2 className="text-2xl font-serif font-semibold mb-4 border-b pb-3">{t.info.title}</h2>
           <div className="space-y-3 text-gray-700 text-sm leading-relaxed">
             {loc && (
               <>
                 <div className="flex gap-3">
-                  <span className="font-medium w-32 shrink-0 text-gray-500">Adresse:</span>
+                  <span className="font-medium w-32 shrink-0 text-gray-500">{t.info.address}</span>
                   <span>
                     {loc.street} {loc.houseNumber}, {loc.postalCode} {loc.city}
                     {loc.country ? `, ${loc.country}` : ""}
@@ -195,7 +248,7 @@ const InfoPage = ({ restaurantData }) => {
 
         {/* Öffnungszeiten */}
         <div>
-          <h3 className="text-lg font-semibold mb-3 border-b pb-2">Öffnungszeiten</h3>
+          <h3 className="text-lg font-semibold mb-3 border-b pb-2">{t.info.openingHours}</h3>
           <OpeningHoursDisplay hours={restaurantData?.openingHours} />
         </div>
       </div>
@@ -204,7 +257,7 @@ const InfoPage = ({ restaurantData }) => {
 };
 
 // ─── Aktionen & Events Page ─────────────────────────────────────────────────────
-const EVENT_GROUP_ORDER = ["Aktuell laufend", "Heute", "Morgen", "Diese Woche", "Demnächst"];
+const EVENT_GROUP_ORDER = ["active", "today", "tomorrow", "thisWeek", "upcoming"];
 
 const startOfDay = (value) => {
   const d = new Date(value);
@@ -214,7 +267,7 @@ const startOfDay = (value) => {
 
 // Errechnet Gruppierungs-Schlüssel und Anzeige-Label ("Heute", "Läuft noch 2 Tage", ...)
 // für einen Kalendereintrag, relativ zu heute.
-function getEventDateInfo(entry) {
+function getEventDateInfo(entry, t) {
   const DAY_MS = 24 * 60 * 60 * 1000;
   const today = startOfDay(new Date());
   const start = startOfDay(entry.date);
@@ -227,44 +280,46 @@ function getEventDateInfo(entry) {
   let groupKey;
   if (isActive) {
     const daysLeft = Math.round((end - today) / DAY_MS);
-    label = daysLeft <= 0 ? "Letzter Tag" : `Läuft noch ${daysLeft} Tag${daysLeft === 1 ? "" : "e"}`;
-    groupKey = "Aktuell laufend";
+    label = daysLeft <= 0 ? t.events.lastDay : plural(daysLeft, t.events.daysLeftOne, t.events.daysLeftOther);
+    groupKey = "active";
   } else if (daysUntil <= 0) {
-    label = isMultiDay ? "Startet heute" : "Heute";
-    groupKey = "Heute";
+    label = isMultiDay ? t.events.startsToday : t.events.today;
+    groupKey = "today";
   } else if (daysUntil === 1) {
-    label = isMultiDay ? "Startet morgen" : "Morgen";
-    groupKey = "Morgen";
-  } else if (daysUntil < 7) {
-    label = isMultiDay ? `Startet ${start.toLocaleDateString("de-DE", { weekday: "long" })}` : start.toLocaleDateString("de-DE", { weekday: "long" });
-    groupKey = "Diese Woche";
+    label = isMultiDay ? t.events.startsTomorrow : t.events.tomorrow;
+    groupKey = "tomorrow";
   } else {
-    label = isMultiDay ? `Startet ${start.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}` : start.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
-    groupKey = "Demnächst";
+    const date = daysUntil < 7 ? start.toLocaleDateString(t.dateLocale, { weekday: "long" }) : start.toLocaleDateString(t.dateLocale, { day: "2-digit", month: "2-digit" });
+    label = isMultiDay ? fmt(t.events.starts, { date }) : date;
+    groupKey = daysUntil < 7 ? "thisWeek" : "upcoming";
   }
 
   return { isMultiDay, isActive, label, groupKey };
 }
 
 const CALENDAR_TYPE_STYLE = {
-  promotion: { icon: "🏷️", label: "Aktion", ring: "border-amber-200", chip: "bg-amber-100 text-amber-800 border-amber-300", iconBg: "bg-linear-to-br from-amber-200 to-amber-100", wash: "from-amber-50/80", groupDot: "bg-amber-400" },
-  event: { icon: "🎉", label: "Event", ring: "border-violet-200", chip: "bg-violet-100 text-violet-800 border-violet-300", iconBg: "bg-linear-to-br from-violet-200 to-violet-100", wash: "from-violet-50/80", groupDot: "bg-violet-400" },
-  specialDish: { icon: "🍽️", label: "Tagesgericht", ring: "border-emerald-200", chip: "bg-emerald-100 text-emerald-800 border-emerald-300", iconBg: "bg-linear-to-br from-emerald-200 to-emerald-100", wash: "from-emerald-50/80", groupDot: "bg-emerald-400" },
+  promotion: { icon: "🏷️", ring: "border-amber-200", chip: "bg-amber-100 text-amber-800 border-amber-300", iconBg: "bg-linear-to-br from-amber-200 to-amber-100", wash: "from-amber-50/80", groupDot: "bg-amber-400" },
+  event: { icon: "🎉", ring: "border-violet-200", chip: "bg-violet-100 text-violet-800 border-violet-300", iconBg: "bg-linear-to-br from-violet-200 to-violet-100", wash: "from-violet-50/80", groupDot: "bg-violet-400" },
+  specialDish: { icon: "🍽️", ring: "border-emerald-200", chip: "bg-emerald-100 text-emerald-800 border-emerald-300", iconBg: "bg-linear-to-br from-emerald-200 to-emerald-100", wash: "from-emerald-50/80", groupDot: "bg-emerald-400" },
 };
 
-const EventDateRange = ({ entry }) =>
-  entry.endDate
-    ? `${new Date(entry.date).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })} – ${new Date(entry.endDate).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}`
-    : `${new Date(entry.date).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" })}${entry.startTime && entry.endTime ? ` · ${entry.startTime}–${entry.endTime} Uhr` : " · Ganztägig"}`;
+const EventDateRange = ({ entry }) => {
+  const { t } = useGuestText();
+  const dateOpts = { day: "2-digit", month: "2-digit", year: "numeric" };
+  if (entry.endDate) return `${new Date(entry.date).toLocaleDateString(t.dateLocale, dateOpts)} – ${new Date(entry.endDate).toLocaleDateString(t.dateLocale, dateOpts)}`;
+  const day = new Date(entry.date).toLocaleDateString(t.dateLocale, { weekday: "long", day: "2-digit", month: "2-digit" });
+  return `${day} · ${entry.startTime && entry.endTime ? fmt(t.events.time, { start: entry.startTime, end: entry.endTime }) : t.events.allDay}`;
+};
 
 const EventCard = ({ entry, info }) => {
+  const { t } = useGuestText();
   const style = CALENDAR_TYPE_STYLE[entry.type] ?? CALENDAR_TYPE_STYLE.event;
   return (
     <div className={`relative overflow-hidden flex flex-col sm:flex-row gap-5 bg-linear-to-br ${style.wash} to-white border ${style.ring} rounded-3xl p-6 sm:p-7 shadow-md hover:shadow-lg transition-shadow duration-300`}>
       <div className={`shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${style.iconBg} flex items-center justify-center text-3xl sm:text-4xl shadow-inner`}>{style.icon}</div>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full border ${style.chip}`}>{style.label}</span>
+          <span className={`text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full border ${style.chip}`}>{t.events.types[entry.type] ?? t.events.types.event}</span>
           <span className="text-xs sm:text-sm font-semibold text-gray-500">{info.label}</span>
         </div>
         <p className="text-xl sm:text-2xl font-serif font-bold text-gray-900 leading-snug">{entry.eventName}</p>
@@ -286,9 +341,10 @@ const EventCard = ({ entry, info }) => {
 };
 
 const EventsPage = ({ entries }) => {
+  const { t } = useGuestText();
   const groups = {};
   for (const entry of entries) {
-    const info = getEventDateInfo(entry);
+    const info = getEventDateInfo(entry, t);
     (groups[info.groupKey] ??= []).push({ entry, info });
   }
 
@@ -296,14 +352,14 @@ const EventsPage = ({ entries }) => {
     <div className="w-full max-w-4xl mx-auto py-14 px-4 space-y-12">
       <div className="text-center space-y-3">
         <p className="text-5xl">📅</p>
-        <h2 className="text-4xl sm:text-5xl font-serif font-bold text-gray-900">Aktionen &amp; Events</h2>
-        <p className="text-base text-gray-500">Alles, was gerade bei uns läuft oder demnächst ansteht.</p>
+        <h2 className="text-4xl sm:text-5xl font-serif font-bold text-gray-900">{t.events.title}</h2>
+        <p className="text-base text-gray-500">{t.events.subtitle}</p>
       </div>
 
       {entries.length === 0 ? (
         <div className="bg-white rounded-3xl shadow-xl p-14 text-center text-gray-400">
           <p className="text-5xl mb-4">🍃</p>
-          <p className="text-lg">Aktuell keine Aktionen oder Events.</p>
+          <p className="text-lg">{t.events.empty}</p>
         </div>
       ) : (
         EVENT_GROUP_ORDER.filter((key) => groups[key]?.length).map((key) => {
@@ -312,7 +368,7 @@ const EventsPage = ({ entries }) => {
             <div key={key} className="space-y-4">
               <div className="flex items-center gap-3 px-1">
                 <span className={`w-2.5 h-2.5 rounded-full ${groupStyle.groupDot}`} />
-                <h3 className="text-sm font-bold uppercase tracking-widest text-gray-500">{key}</h3>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-gray-500">{t.events.groups[key]}</h3>
                 <span className="flex-1 h-px bg-gray-200" />
               </div>
               <div className="space-y-4">
@@ -330,25 +386,26 @@ const EventsPage = ({ entries }) => {
 
 // ─── Allergen-Legende ──────────────────────────────────────────────────────────
 const AllergenLegend = ({ dishes }) => {
+  const { t, locale } = useGuestText();
   const [open, setOpen] = useState(false);
   return (
     <div className="max-w-7xl mx-auto px-4 pt-4 pb-10">
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors">
         <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-300">A</span>
-        Allergene &amp; Zusatzstoffe
+        {t.allergens.legend}
         <span className={`text-xs transition-transform duration-200 ${open ? "rotate-180" : ""}`}>▾</span>
       </button>
       {open && (
         <div className="mt-4 p-4 bg-amber-50 border border-amber-100 rounded-2xl space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-x-6 gap-y-2">
-            {ALLERGENS.map(({ key, id, name }) => (
-              <div key={key} className="flex items-center gap-2 text-sm text-gray-700">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold border border-amber-300 shrink-0">{id}</span>
-                {name}
+            {ALLERGENS.map((a) => (
+              <div key={a.key} className="flex items-center gap-2 text-sm text-gray-700">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold border border-amber-300 shrink-0">{a.id}</span>
+                {allergenName(a, locale)}
               </div>
             ))}
           </div>
-          <AdditiveLegend dishes={dishes} className="text-sm text-gray-700 border-t border-amber-100 pt-3" />
+          <AdditiveLegend dishes={dishes} locale={locale} className="text-sm text-gray-700 border-t border-amber-100 pt-3" />
         </div>
       )}
     </div>
@@ -357,6 +414,7 @@ const AllergenLegend = ({ dishes }) => {
 
 // ─── Allergen-Filter (Gäste) ───────────────────────────────────────────────────
 const AllergenFilterBar = ({ excluded, onToggle, onClear }) => {
+  const { t, locale } = useGuestText();
   const [open, setOpen] = useState(false);
   return (
     <div className="mb-6">
@@ -366,16 +424,17 @@ const AllergenFilterBar = ({ excluded, onToggle, onClear }) => {
           ${excluded.length > 0 ? "bg-yellow-400 border-yellow-400 text-gray-900" : "bg-white border-gray-200 text-gray-600 hover:border-yellow-300 hover:bg-yellow-50"}`}
       >
         <span>🥗</span>
-        Allergen-Filter
-        {excluded.length > 0 && <span className="font-semibold">({excluded.length} aktiv)</span>}
+        {t.allergens.filter}
+        {excluded.length > 0 && <span className="font-semibold">{fmt(t.allergens.active, { n: excluded.length })}</span>}
         <span className={`text-xs transition-transform duration-200 ${open ? "rotate-180" : ""}`}>▾</span>
       </button>
 
       {open && (
         <div className="mt-3 bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-          <p className="text-xs text-gray-500 mb-3">Wähle aus, was du nicht verträgst — Gerichte mit diesen Allergenen werden ausgeblendet:</p>
+          <p className="text-xs text-gray-500 mb-3">{t.allergens.filterHint}</p>
           <div className="flex flex-wrap gap-2">
-            {ALLERGENS.map(({ key, id, name }) => {
+            {ALLERGENS.map((a) => {
+              const { key, id } = a;
               const active = excluded.includes(key);
               return (
                 <button
@@ -390,14 +449,14 @@ const AllergenFilterBar = ({ excluded, onToggle, onClear }) => {
                   >
                     {id}
                   </span>
-                  ohne {name}
+                  {fmt(t.allergens.without, { name: allergenName(a, locale) })}
                 </button>
               );
             })}
           </div>
           {excluded.length > 0 && (
             <button onClick={onClear} className="mt-3 text-xs text-gray-400 hover:text-gray-600 underline transition-colors">
-              Filter zurücksetzen
+              {t.allergens.reset}
             </button>
           )}
         </div>
@@ -408,13 +467,14 @@ const AllergenFilterBar = ({ excluded, onToggle, onClear }) => {
 
 // ─── Allergen Badges ───────────────────────────────────────────────────────────
 const AllergenBadges = ({ allergens }) => {
+  const { locale } = useGuestText();
   if (!allergens || allergens.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1 mt-1">
       {allergens.map((key) => {
         const a = ALLERGENS.find((x) => x.key === key);
         return (
-          <span key={key} title={a?.name ?? key} className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-300">
+          <span key={key} title={allergenName(a, locale) ?? key} className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-300">
             {a?.id ?? "?"}
           </span>
         );
@@ -430,6 +490,7 @@ const DENSITY_ROW_DESKTOP = { compact: "py-2", normal: "py-4", airy: "py-6" };
 const DENSITY_ROW_MOBILE = { compact: "py-2", normal: "py-3", airy: "py-5" };
 
 const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headingFont, density = "normal", leaderDots = false, titleAlign, titleUppercase = false, cart = {}, addToCart, removeFromCart, orderMode = false, showAvailability = false, borderRadius, elevated, excludedAllergens = [], specialDishIds }) => {
+  const { t, locale } = useGuestText();
   const [expandedIndex, setExpandedIndex] = useState(null);
   const fontStyle = menuFont ? { fontFamily: menuFont } : undefined;
   const colorStyle = fontColor ? { color: fontColor } : {};
@@ -453,13 +514,13 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
       <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
         {qty > 0 && (
           <>
-            <button onClick={() => removeFromCart(key)} aria-label={`${label} entfernen`} className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm flex items-center justify-center transition-colors">
+            <button onClick={() => removeFromCart(key)} aria-label={fmt(t.dish.remove, { label })} className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm flex items-center justify-center transition-colors">
               −
             </button>
             <span className="w-5 text-center text-sm font-semibold">{qty}</span>
           </>
         )}
-        <button onClick={() => addToCart(item, variant)} aria-label={`${label} hinzufügen`} className="w-7 h-7 rounded-full bg-gray-900 hover:bg-gray-700 text-white font-bold text-sm flex items-center justify-center transition-colors">
+        <button onClick={() => addToCart(item, variant)} aria-label={fmt(t.dish.add, { label })} className="w-7 h-7 rounded-full bg-gray-900 hover:bg-gray-700 text-white font-bold text-sm flex items-center justify-center transition-colors">
           +
         </button>
       </div>
@@ -489,10 +550,10 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
                   <div className="flex items-center gap-2">
                     <p style={unavailable ? fontStyle : { ...fontStyle, ...colorStyle }} className={unavailable ? "text-gray-400 line-through" : "text-gray-900"}>
                       {item.name}
-                      <AdditiveMarks additives={item.additives} />
+                      <AdditiveMarks additives={item.additives} locale={locale} />
                     </p>
-                    {unavailable && <span className="text-xs bg-red-100 text-red-600 font-medium px-2 py-0.5 rounded-full">Nicht verfügbar</span>}
-                    {specialDishIds?.has(item.id) && <span className="text-xs bg-amber-100 text-amber-700 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">🍽️ Heute im Angebot</span>}
+                    {unavailable && <span className="text-xs bg-red-100 text-red-600 font-medium px-2 py-0.5 rounded-full">{t.dish.unavailable}</span>}
+                    {specialDishIds?.has(item.id) && <span className="text-xs bg-amber-100 text-amber-700 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">{t.dish.special}</span>}
                     {leaderDots && !unavailable && <span aria-hidden className="flex-1 min-w-4 border-b border-dotted border-current opacity-40" style={colorStyle} />}
                   </div>
                   {item.description && (
@@ -500,17 +561,17 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
                       {item.description}
                     </p>
                   )}
-                  <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} />
+                  <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} locale={locale} />
                   <AllergenBadges allergens={item.allergens} />
-                  <Variants item={item} unavailable={unavailable} />
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {!hasVariants(item) && (
+                <div className="flex flex-col items-end shrink-0">
+                  <div className="flex items-center gap-2">
                     <span style={unavailable ? undefined : colorStyle} className={`font-mono whitespace-nowrap text-sm ${unavailable ? "text-gray-400 line-through" : ""}`}>
-                      {dishPriceLabel(item)}
+                      {dishPriceLabel(item, locale)}
                     </span>
-                  )}
-                  {orderMode && !unavailable && !hasVariants(item) && <CartControls item={item} />}
+                    {orderMode && !unavailable && !hasVariants(item) && <CartControls item={item} />}
+                  </div>
+                  <Variants item={item} unavailable={unavailable} />
                 </div>
               </div>
               {expandedIndex === index && item.imageUrl && (
@@ -529,10 +590,10 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
           <TableHeader>
             <TableRow>
               <TableHead style={colorStyle} className="text-left font-semibold">
-                Speisen
+                {t.dish.colDishes}
               </TableHead>
-              <TableHead style={colorStyle} className="text-right font-semibold w-28">
-                Preis
+              <TableHead style={colorStyle} className="text-right font-semibold min-w-28">
+                {t.dish.colPrice}
               </TableHead>
               {orderMode && <TableHead className="w-32" />}
             </TableRow>
@@ -549,10 +610,10 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
                         <div className="flex items-center gap-2">
                           <span style={unavailable ? fontStyle : { ...fontStyle, ...colorStyle }} className={unavailable ? "text-gray-400 line-through" : "text-gray-900"}>
                             {item.name}
-                            <AdditiveMarks additives={item.additives} />
+                            <AdditiveMarks additives={item.additives} locale={locale} />
                           </span>
-                          {unavailable && <span className="text-xs bg-red-100 text-red-600 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">Nicht verfügbar</span>}
-                          {specialDishIds?.has(item.id) && <span className="text-xs bg-amber-100 text-amber-700 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">🍽️ Heute im Angebot</span>}
+                          {unavailable && <span className="text-xs bg-red-100 text-red-600 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">{t.dish.unavailable}</span>}
+                          {specialDishIds?.has(item.id) && <span className="text-xs bg-amber-100 text-amber-700 font-medium px-2 py-0.5 rounded-full whitespace-nowrap">{t.dish.special}</span>}
                           {leaderDots && !unavailable && <span aria-hidden className="flex-1 min-w-4 border-b border-dotted border-current opacity-40" style={colorStyle} />}
                         </div>
                         {item.description && (
@@ -560,13 +621,15 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
                             {item.description}
                           </span>
                         )}
-                        <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} />
+                        <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} locale={locale} />
                         <AllergenBadges allergens={item.allergens} />
-                        <Variants item={item} unavailable={unavailable} />
                       </div>
                     </TableCell>
-                    <TableCell style={unavailable ? undefined : colorStyle} className={`text-right font-mono whitespace-nowrap align-middle ${rowPadDesktop} w-28 ${unavailable ? "text-gray-400 line-through" : ""}`}>
-                      {dishPriceLabel(item)}
+                    <TableCell className={`text-right whitespace-nowrap align-middle ${rowPadDesktop} min-w-28`}>
+                      <div style={unavailable ? undefined : colorStyle} className={`font-mono ${unavailable ? "text-gray-400 line-through" : ""}`}>
+                        {dishPriceLabel(item, locale)}
+                      </div>
+                      <Variants item={item} unavailable={unavailable} />
                     </TableCell>
                     {orderMode && (
                       <TableCell className={`align-middle ${rowPadDesktop} w-32`}>
@@ -593,7 +656,7 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
 
       {hiddenCount > 0 && (
         <p className="mt-4 text-xs text-gray-400 text-center">
-          {hiddenCount} {hiddenCount === 1 ? "Gericht" : "Gerichte"} durch den Allergen-Filter ausgeblendet
+          {plural(hiddenCount, t.allergens.hiddenOne, t.allergens.hiddenOther)}
         </p>
       )}
     </div>
@@ -602,6 +665,7 @@ const MenuSection = ({ id, title, menuItems, bgColor, fontColor, menuFont, headi
 
 // ─── Category Nav ──────────────────────────────────────────────────────────────
 const CategoryNav = ({ categories, activeId, navColor }) => {
+  const { t } = useGuestText();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -640,7 +704,7 @@ const CategoryNav = ({ categories, activeId, navColor }) => {
 
         <div className="relative sm:hidden py-3" ref={dropdownRef}>
           <button onClick={() => setIsOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700">
-            <span>{categories.find((c) => c.id === activeId)?.name ?? "Kategorie wählen"}</span>
+            <span>{categories.find((c) => c.id === activeId)?.name ?? t.chooseCategory}</span>
             <span className={`ml-2 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}>▾</span>
           </button>
 
@@ -667,18 +731,19 @@ const CategoryNav = ({ categories, activeId, navColor }) => {
 
 // ─── Cart Bar ─────────────────────────────────────────────────────────────────
 const CartBar = ({ cart, onOrder }) => {
+  const { t } = useGuestText();
   const items = Object.values(cart);
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
   if (items.length === 0) return null;
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
       <div className="text-sm text-gray-700">
-        <span className="font-semibold">{items.reduce((s, i) => s + i.quantity, 0)} Artikel</span>
+        <span className="font-semibold">{plural(items.reduce((s, i) => s + i.quantity, 0), t.cart.itemsOne, t.cart.itemsOther)}</span>
         <span className="mx-2 text-gray-300">|</span>
         <span className="font-mono">{total.toFixed(2)} €</span>
       </div>
       <button onClick={onOrder} className="bg-gray-900 text-white text-sm font-semibold px-5 py-2 rounded-xl hover:bg-gray-700 transition-colors">
-        Bestellen →
+        {t.cart.order}
       </button>
     </div>
   );
@@ -686,6 +751,7 @@ const CartBar = ({ cart, onOrder }) => {
 
 // ─── Order Modal ───────────────────────────────────────────────────────────────
 const OrderModal = ({ cart, tableNumber, restaurantId, onSuccess, onClose }) => {
+  const { t } = useGuestText();
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -707,7 +773,7 @@ const OrderModal = ({ cart, tableNumber, restaurantId, onSuccess, onClose }) => 
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) onSuccess(data.orderId);
-      else alert(data.message || "Fehler beim Bestellen");
+      else alert(data.message || t.order.error);
     } finally {
       setLoading(false);
     }
@@ -716,8 +782,8 @@ const OrderModal = ({ cart, tableNumber, restaurantId, onSuccess, onClose }) => 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4">
       <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-        <h2 className="text-lg font-semibold">Bestellung bestätigen</h2>
-        <p className="text-sm text-gray-500">Tisch {tableNumber}</p>
+        <h2 className="text-lg font-semibold">{t.order.title}</h2>
+        <p className="text-sm text-gray-500">{t.order.table} {tableNumber}</p>
 
         <ul className="space-y-1 text-sm border rounded-xl p-3 bg-gray-50">
           {items.map((i) => (
@@ -729,22 +795,22 @@ const OrderModal = ({ cart, tableNumber, restaurantId, onSuccess, onClose }) => 
             </li>
           ))}
           <li className="flex justify-between font-semibold pt-2 border-t mt-2">
-            <span>Gesamt</span>
+            <span>{t.order.total}</span>
             <span className="font-mono">{total.toFixed(2)} €</span>
           </li>
         </ul>
 
         <div>
-          <label className="text-sm font-medium text-gray-700">Anmerkung (optional)</label>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="z.B. ohne Zwiebeln..." className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-gray-400" />
+          <label className="text-sm font-medium text-gray-700">{t.order.note}</label>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={t.order.notePlaceholder} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-gray-400" />
         </div>
 
         <div className="flex gap-3 pt-1">
           <button onClick={onClose} className="flex-1 border border-gray-200 rounded-xl py-2 text-sm font-medium hover:bg-gray-50 transition-colors">
-            Abbrechen
+            {t.order.cancel}
           </button>
           <button onClick={handleSubmit} disabled={loading} className="flex-1 bg-gray-900 text-white rounded-xl py-2 text-sm font-semibold hover:bg-gray-700 transition-colors disabled:opacity-50">
-            {loading ? "Wird gesendet..." : "Jetzt bestellen"}
+            {loading ? t.order.sending : t.order.submit}
           </button>
         </div>
       </div>
@@ -754,23 +820,24 @@ const OrderModal = ({ cart, tableNumber, restaurantId, onSuccess, onClose }) => 
 
 // ─── QR Modal ─────────────────────────────────────────────────────────────────
 const QRModal = ({ orderId, tableNumber, googleReviewUrl, onClose }) => {
+  const { t } = useGuestText();
   const url = typeof window !== "undefined" ? `${window.location.origin}/orders/${orderId}` : `/orders/${orderId}`;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
       <div className="bg-white rounded-2xl w-full max-w-sm p-6 space-y-4 shadow-2xl text-center">
-        <h2 className="text-lg font-semibold">Bestellung aufgegeben!</h2>
-        <p className="text-sm text-gray-500">Tisch {tableNumber} · Zeige diesen QR-Code der Bedienung</p>
+        <h2 className="text-lg font-semibold">{t.qr.title}</h2>
+        <p className="text-sm text-gray-500">{fmt(t.qr.hint, { n: tableNumber })}</p>
         <div className="flex justify-center p-4 bg-gray-50 rounded-xl">
           <QRCodeSVG value={url} size={180} />
         </div>
-        <p className="text-xs text-gray-400">Die Bedienung scannt den Code um deine Bestellung zu sehen</p>
+        <p className="text-xs text-gray-400">{t.qr.scanHint}</p>
         {googleReviewUrl && (
           <a href={googleReviewUrl} target="_blank" rel="noopener noreferrer" className="block w-full bg-yellow-50 border border-yellow-300 hover:bg-yellow-100 text-gray-900 rounded-xl py-2 text-sm font-semibold transition-colors">
-            ⭐ Gefällt es dir hier? Bewerte uns auf Google
+            {t.qr.review}
           </a>
         )}
         <button onClick={onClose} className="w-full bg-gray-900 text-white rounded-xl py-2 text-sm font-semibold hover:bg-gray-700 transition-colors">
-          Schließen
+          {t.qr.close}
         </button>
       </div>
     </div>
@@ -785,22 +852,27 @@ const QRModal = ({ orderId, tableNumber, googleReviewUrl, onClose }) => {
 // Kunden-Subdomains (restaurantname.whatisonmymenu.com) aufs Hauptportal zeigt.
 const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://www.whatisonmymenu.com";
 
-const MenuFooter = ({ orderMode }) => (
-  <footer className={`mt-auto w-full border-t border-black/5 bg-white/70 backdrop-blur-sm ${orderMode ? "mb-20" : ""}`}>
-    <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col items-center gap-1.5 text-center">
-      <a href={SITE_URL} rel="noopener" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
-        Digitale Speisekarte per QR-Code – erstellt mit <span className="font-semibold">WhatsOnTheMenu</span>
-      </a>
-      <a href={`${SITE_URL}/pricing`} rel="noopener" className="text-xs text-gray-400 underline hover:text-gray-600 transition-colors">
-        Kostenlose digitale Speisekarte für dein Restaurant
-      </a>
-    </div>
-  </footer>
-);
+const MenuFooter = ({ orderMode }) => {
+  const { t } = useGuestText();
+  return (
+    <footer className={`mt-auto w-full border-t border-black/5 bg-white/70 backdrop-blur-sm ${orderMode ? "mb-20" : ""}`}>
+      <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col items-center gap-1.5 text-center">
+        <a href={SITE_URL} rel="noopener" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
+          {t.footer.credit} <span className="font-semibold">WhatsOnTheMenu</span>
+        </a>
+        <a href={`${SITE_URL}${t.pricingPath}`} rel="noopener" className="text-xs text-gray-400 underline hover:text-gray-600 transition-colors">
+          {t.footer.cta}
+        </a>
+      </div>
+    </footer>
+  );
+};
 
 // ─── Main Content ──────────────────────────────────────────────────────────────
 // Daten kommen als Prop von der Server-Seite (ISR) — hier kein Fetch mehr
 const MenuClient = ({ serverData }) => {
+  const [locale, chooseLocale] = useGuestLocale();
+  const t = GUEST_TEXTS[locale];
   const [activeId, setActiveId] = useState(null);
   const [activePage, setActivePage] = useState("menu");
 
@@ -872,6 +944,7 @@ const MenuClient = ({ serverData }) => {
   const restaurantId = serverData?.id;
 
   return (
+    <GuestLocaleContext.Provider value={{ locale, t, chooseLocale }}>
     <div className={`min-h-screen flex flex-col isolate text-gray-900 font-sans ${bgColor ? bgColorClass(bgColor) : "bg-amber-50"}`} style={{ ...bgColorStyle(bgColor), fontFamily: menuFont || undefined }}>
       <MenuBackgroundImage url={menuEntry?.bgImageUrl} />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -892,7 +965,7 @@ const MenuClient = ({ serverData }) => {
               <div className="mb-6 flex items-center gap-2 text-sm text-gray-500 bg-white border border-gray-200 rounded-xl px-4 py-2 w-fit shadow-sm">
                 <span>🪑</span>
                 <span>
-                  Tisch <strong className="text-gray-900">{tableNumber}</strong> · Wähle deine Gerichte aus
+                  {t.order.table} <strong className="text-gray-900">{tableNumber}</strong> · {t.order.chooseDishes}
                 </span>
               </div>
             )}
@@ -913,7 +986,7 @@ const MenuClient = ({ serverData }) => {
                 ))}
               </div>
             ) : (
-              <div className="text-center text-gray-500 py-10">Keine Kategorien gefunden</div>
+              <div className="text-center text-gray-500 py-10">{t.noCategories}</div>
             )}
           </main>
           <AllergenLegend dishes={categoryGroups.flatMap((g) => (g.categories ?? []).flatMap((c) => c.dishes ?? []))} />
@@ -940,6 +1013,7 @@ const MenuClient = ({ serverData }) => {
 
       {orderStep === "qr" && <QRModal orderId={orderId} tableNumber={tableNumber} googleReviewUrl={serverData?.socialLinks?.google} onClose={() => setOrderStep(null)} />}
     </div>
+    </GuestLocaleContext.Provider>
   );
 };
 

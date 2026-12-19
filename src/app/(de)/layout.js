@@ -71,7 +71,7 @@ export default function RootLayout({ children }) {
           {children}
           <Analytics />
           <SpeedInsights />
-          <CookieBanner locale="de" />
+          <CookieBanner locale="de" followBrowser />
         </Providers>
       </body>
     </html>

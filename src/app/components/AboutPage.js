@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, Phone, ArrowRight } from "lucide-react";
+import { Mail, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import PublicHeader from "./PublicHeader";
@@ -55,10 +55,6 @@ export default function AboutPage({ dict, locale }) {
               <a href={`mailto:${t.email}`} className="flex items-center gap-2 text-red-800 hover:text-red-900 font-medium">
                 <Mail className="h-4 w-4 shrink-0" />
                 {t.email}
-              </a>
-              <a href={`tel:${t.phone.replace(/\s/g, "")}`} className="flex items-center gap-2 text-red-800 hover:text-red-900 font-medium">
-                <Phone className="h-4 w-4 shrink-0" />
-                {t.phone}
               </a>
             </div>
           </div>

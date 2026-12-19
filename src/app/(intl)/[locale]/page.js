@@ -2,7 +2,7 @@ import HomePage from "@/app/components/HomePage";
 import { getDictionary, buildAlternates, ogLocales, localizedPath } from "@/i18n";
 
 // Startseite aller Sprachen: / (Englisch, intern /en), /de, spaeter /fr ...
-// Gleiches Markup wie die deutsche Fassung, nur ein anderes Woerterbuch.
+// Gleiches Markup in jeder Sprache; Texte aus dem Woerterbuch und COPY in HomePage.js.
 
 export async function generateMetadata({ params }) {
   const { locale } = await params;
@@ -27,5 +27,5 @@ export async function generateMetadata({ params }) {
 
 export default async function IntlHome({ params }) {
   const { locale } = await params;
-  return <HomePage t={getDictionary(locale)} locale={locale} />;
+  return <HomePage locale={locale} />;
 }

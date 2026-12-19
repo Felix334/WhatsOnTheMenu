@@ -289,11 +289,13 @@ const MenuSection = ({
                     {allowAvailability && stockMap[item.id] === "outOfStock" && <p className="text-xs font-medium text-red-500 mt-0.5">{tm.unavailable}</p>}
                     <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} locale={locale} />
                     <AllergenBadges allergens={item.allergens} locale={locale} />
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span className={`font-mono text-sm ${isDeleted ? "text-red-600 line-through" : "text-gray-800"}`} style={isDeleted ? {} : fontStyle}>
+                      {dishPriceLabel(item, locale)}
+                    </span>
                     <VariantPriceList variants={item.variants} />
                   </div>
-                  <span className={`shrink-0 font-mono text-sm ${isDeleted ? "text-red-600 line-through" : "text-gray-800"}`} style={isDeleted ? {} : fontStyle}>
-                    {dishPriceLabel(item, locale)}
-                  </span>
                 </div>
                 <div className="mt-2">
                   <DishActions item={item} />
@@ -359,12 +361,12 @@ const MenuSection = ({
                           {allowAvailability && stockMap[item.id] === "outOfStock" && <span className="text-xs font-medium text-red-500 mt-0.5">{tm.unavailable}</span>}
                           <DishTagBadges tags={item.tags} spiceLevel={item.spiceLevel} locale={locale} />
                           <AllergenBadges allergens={item.allergens} locale={locale} />
-                          <VariantPriceList variants={item.variants} className="max-w-xs" />
                         </div>
                       </TableCell>
 
-                      <TableCell className={`text-right font-mono align-middle whitespace-nowrap ${isDeleted ? "text-red-600 line-through" : "text-gray-800"}`} style={isDeleted ? {} : fontStyle}>
-                        {dishPriceLabel(item, locale)}
+                      <TableCell className={`text-right align-middle whitespace-nowrap ${isDeleted ? "text-red-600 line-through" : "text-gray-800"}`} style={isDeleted ? {} : fontStyle}>
+                        <div className="font-mono">{dishPriceLabel(item, locale)}</div>
+                        <VariantPriceList variants={item.variants} />
                       </TableCell>
                     </TableRow>
                   </Fragment>

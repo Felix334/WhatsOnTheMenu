@@ -1,434 +1,351 @@
-"use client";
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Fraunces } from "next/font/google";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { NavigationMenu, NavigationMenuItem, NavigationMenuList } from "@/components/ui/navigation-menu";
+import { getDictionary, localizedPath } from "@/i18n";
+import { DEMO_MENU_URL } from "@/app/components/HomeSections";
+import FooterPart from "@/app/components/footerPart";
+import SpeiseKarteHandyNeu from "@/app/components/img/Menu_Smartphone.png";
+import SpeiseKarteLaptopNeu from "@/app/components/img/Laptop_mit_elegantem_Restaurant_menu_englisch.png";
+import HomeNavActions from "./HomeNavActions";
 
-import LoginForm from "./Anmelden";
-import Registrieren from "./Registrieren";
-import Profile from "./Profile";
-import ExplainCards from "./explainCards";
-import { StepsSection, BenefitsSection, FaqSection, DEMO_MENU_URL } from "./HomeSections";
-import FooterPart from "./footerPart";
-import RenderUserID from "./renderUserID";
-import LanguageSwitcher from "./LanguageSwitcher";
+// Startseite aller Sprachen (seit Dez 2026; die alte liegt als Archiv unter
+// /Test/alte-startseite). Idee: die Seite sieht aus wie das,
+// was sie ersetzt — eine gedruckte Speisekarte. Papierton, Serifenschrift,
+// Linien statt Karten, Preise mit Punktlinien. Tarif-Leistungen, Schritte und
+// FAQ kommen aus de.js/en.js, damit sie mit der echten Startseite uebereinstimmen;
+// die seiteneigenen Texte stehen unten in COPY (beide Sprachen, gleiche Schluessel).
+// Neue Sprache: COPY um denselben Satz Schluessel ergaenzen.
+//
+// Server-Komponente: alles ist statisches HTML (gut fuer Google). Interaktiv ist
+// nur die Kopfzeile rechts (HomeNavActions).
 
-import SpeiseKarteHandyNeu from "./img/SpeisekarteHandyNeu.png";
-import SpeiseKarteLaptopNeu from "./img/SpeisekarteLaptopNeu.png";
-import { AdminLink, FreeTierLink, BusinessTierLink, WieFunktionierts } from "./renderDynamicLinks";
+const serif = Fraunces({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], variable: "--font-menu" });
 
-import WebsiteIcon from "../icon.svg";
-import { localizedPath } from "@/i18n/config";
+const PAPER = "#f4eee3";
+const INK = "#1d1a16";
+const WINE = "#7a1f1f";
 
-function AuthErrorToast({ t, locale, onAuthError }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+const COPY = {
+  de: {
+    nav: { steps: "So geht's", pricing: "Preise", faq: "Fragen", login: "Anmelden" },
+    hero: {
+      eyebrow: "Digitale Speisekarte per QR-Code",
+      titleA: "Ihre Karte,",
+      titleB: "ohne Druckerei.",
+      text: "Sie tragen Gerichte, Preise und Allergene in ein Formular ein. Ihre Gäste scannen den QR-Code am Tisch und sehen die Karte im Browser. Ändern Sie morgen einen Preis, sieht man das übermorgen nicht erst, sondern sofort.",
+      cta: "Kostenlos anlegen",
+      demo: "Erst mal eine Beispielkarte ansehen",
+      note: "Bis 80 Gerichte kostenlos. Keine Kreditkarte, kein Vertrag.",
+      caption: "Die Demo-Karte, so wie ein Gast sie auf dem Handy sieht.",
+    },
+    beforeAfter: {
+      title: "Was sich im Alltag ändert",
+      before: "Mit gedruckter Karte",
+      after: "Mit WhatIsOnMyMenu",
+      rows: [
+        ["Ein Preis ändert sich", "Neue Karten drucken lassen, alte wegwerfen.", "Im Editor ändern, speichern. Der QR-Code bleibt derselbe."],
+        ["Ein Gast fragt nach Allergenen", "Jemand sucht den Ordner hinter der Theke.", "Steht direkt beim Gericht, alle 14 nach EU-Verordnung 1169/2011."],
+        ["Die Saisonkarte kommt", "Satz, Korrektur, Druckerei, eine Woche warten.", "Kategorie anlegen, Gerichte eintragen, am selben Abend live."],
+        ["Die Karten sind abgegriffen", "Neu laminieren. Oder so lassen.", "Die Karte liegt auf dem Handy des Gastes. Da wird nichts fleckig."],
+      ],
+    },
+    screens: {
+      title: "Gleiche Karte, jeder Bildschirm.",
+      textA: "Auf dem Handy am Tisch, auf dem Laptop zu Hause, wenn jemand schon vorher schauen will, was es gibt. Sie pflegen die Karte einmal, die Darstellung passt sich an.",
+      textB: "Schrift und Farben wählen Sie selbst. Ab Plus läuft die Karte auf Wunsch unter einer eigenen Adresse.",
+    },
+    steps: { title: "So kommen Sie hin", guide: "Ausführliche Anleitung" },
+    pricing: {
+      eyebrow: "Tarife",
+      title: "Die Preiskarte",
+      freeNote: "zum Anfangen",
+      freePrice: "0 €",
+      plusNote: "im Monat, monatlich kündbar",
+      plusPrice: "7,99 €",
+      premiumNote: "in Vorbereitung",
+      premiumPrice: "bald",
+      inheritsFree: "Alles aus Free",
+      inheritsPlus: "Alles aus Plus",
+      plusSuffix: "Dazu alles aus Free.",
+      premiumSuffix: "Dazu alles aus Plus.",
+      cta: "Mit Free anfangen",
+      details: "Alle Details zu den Tarifen",
+    },
+    faq: { title: "Fragen, die oft kommen", missingA: "Etwas fehlt? Schreiben Sie an" },
+    note: {
+      text: "Hinter WhatIsOnMyMenu steht kein Konzern und keine Hotline, sondern eine Person. Wenn etwas nicht funktioniert oder Ihnen eine Funktion fehlt, landet Ihre Mail direkt bei mir.",
+      signature: "Felix Mayer, Gründer",
+      more: "Mehr über das Projekt",
+    },
+  },
+  en: {
+    nav: { steps: "How it works", pricing: "Pricing", faq: "Questions", login: "Log in" },
+    hero: {
+      eyebrow: "Digital QR code menus",
+      titleA: "Your menu,",
+      titleB: "no print shop.",
+      text: "You type your dishes, prices and allergens into a form. Guests scan the QR code at the table and the menu opens in their browser. Change a price tomorrow and it shows up right away, not after the next print run.",
+      cta: "Start for free",
+      demo: "See a sample menu first",
+      note: "Up to 80 dishes free. No credit card, no contract.",
+      caption: "The demo menu, as a guest sees it on their phone.",
+    },
+    beforeAfter: {
+      title: "What changes day to day",
+      before: "With a printed menu",
+      after: "With WhatIsOnMyMenu",
+      rows: [
+        ["A price changes", "Reprint every menu, throw the old ones away.", "Change it in the editor, save. The QR code stays the same."],
+        ["A guest asks about allergens", "Someone goes looking for the binder behind the bar.", "Listed right next to the dish, all 14 under EU Regulation 1169/2011."],
+        ["The seasonal menu is due", "Layout, proofreading, printer, a week of waiting.", "Add a category, enter the dishes, live the same evening."],
+        ["The menus look worn", "Laminate them again. Or leave them.", "The menu is on the guest's phone. Nothing gets stained."],
+      ],
+    },
+    screens: {
+      title: "Same menu, every screen.",
+      textA: "On a phone at the table, or on a laptop at home when someone wants to see what's on before they come. You keep the menu up to date once, and the layout adapts.",
+      textB: "You choose the fonts and colours. From Plus, the menu can run at its own web address.",
+    },
+    steps: { title: "How to get there", guide: "Step-by-step guide" },
+    pricing: {
+      eyebrow: "Plans",
+      title: "The price list",
+      freeNote: "to get started",
+      freePrice: "€0",
+      plusNote: "per month, cancel monthly",
+      plusPrice: "€7.99",
+      premiumNote: "in the works",
+      premiumPrice: "soon",
+      inheritsFree: "Everything in Free",
+      inheritsPlus: "Everything in Plus",
+      plusSuffix: "Also includes everything in Free.",
+      premiumSuffix: "Also includes everything in Plus.",
+      cta: "Start with Free",
+      details: "Full plan details",
+    },
+    faq: { title: "Common questions", missingA: "Something missing? Write to" },
+    note: {
+      text: "There's no corporation and no hotline behind WhatIsOnMyMenu, just one person. If something doesn't work or you're missing a feature, your email comes straight to me.",
+      signature: "Felix Mayer, founder",
+      more: "More about the project",
+    },
+  },
+};
 
-  useEffect(() => {
-    const authError = searchParams.get("error");
-    if (!authError) return;
-    toast.error(authError === "OAuthAccountNotLinked" ? t.auth.accountNotLinked : t.auth.signInFailed);
-    onAuthError();
-    router.replace(localizedPath("/", locale), { scroll: false });
-  }, [searchParams, router, t, locale, onAuthError]);
-
-  return null;
-}
-
-// Die Startseite wird fuer jede Sprache mit demselben Markup gerendert — nur
-// das Woerterbuch (t) wechselt. Dadurch muss beim Hinzufuegen einer Sprache
-// keine Zeile Layout dupliziert werden.
-function HomeContent({ t, locale }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [renderRegister, setRenderRegister] = useState(false);
-  const [navShadow, setNavShadow] = useState(false);
-  const [renderLogin, setRenderLogin] = useState(false);
-
-  const { data: session, status } = useSession();
-  const router = useRouter();
-
-  const userID = session?.user?.id || "";
-  const role = session?.user?.role || "";
-  const autherizedUser = userID && status === "authenticated";
-  const adminAcc = userID && role === "Admin" && status === "authenticated";
-
-  const showLogin = useCallback(() => setRenderLogin(true), []);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setNavShadow(window.scrollY > 100);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  const scrollToSection = (id) => {
-    const element = document.querySelector(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
-  const renderLoginW = () => setRenderLogin((prev) => !prev);
+function PriceLine({ name, note, price }) {
   return (
-    <div>
-      <div className="h-full bg-gray-50">
-        {/* Navigation */}
-        <Suspense fallback={null}>
-          <AuthErrorToast t={t} locale={locale} onAuthError={showLogin} />
-        </Suspense>
-        <Suspense fallback={null}>
-          <RenderUserID />
-        </Suspense>
-        <nav className={`bg-white/95 backdrop-blur sticky top-0 z-50 transition-shadow duration-300 ${navShadow ? "shadow-lg" : "shadow-sm"}`}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="relative flex justify-center md:justify-between items-center h-16">
-              <div className="flex items-center justify-center md:justify-start">
-                <div className="text-2xl font-bold text-red-800 text-center md:text-left">
-                  <Image src={WebsiteIcon} alt="" width={28} height={28} className="inline align-middle mx-1" /> WhatIsOnMyMenu.com
-                </div>
-              </div>
-              <div className="hidden md:flex items-center gap-3">
-                <NavigationMenu>
-                  <NavigationMenuList>
-                    <NavigationMenuItem>
-                      {status === "authenticated" && adminAcc ? (
-                        <Button variant="ghost" asChild>
-                          <Suspense fallback={null}>
-                            <AdminLink labels={t.links} />
-                          </Suspense>
-                        </Button>
-                      ) : (
-                        <></>
-                      )}
-                    </NavigationMenuItem>
-                    <NavigationMenuItem>
-                      <Button variant="ghost" onClick={() => scrollToSection("#features")}>
-                        {t.nav.features}
-                      </Button>
-                    </NavigationMenuItem>
-                    <NavigationMenuItem>
-                      <Button variant="ghost">
-                        <Suspense fallback={<span>{t.nav.howItWorks}</span>}>
-                          <WieFunktionierts locale={locale} label={t.nav.howItWorks} />
-                        </Suspense>
-                      </Button>
-                    </NavigationMenuItem>
-                    <NavigationMenuItem>
-                      <Button variant="ghost" onClick={() => scrollToSection("#pricing")}>
-                        {t.nav.pricing}
-                      </Button>
-                    </NavigationMenuItem>
-                    <NavigationMenuItem>
-                      <Button variant="ghost" onClick={() => scrollToSection("#faq")}>
-                        {t.nav.faq}
-                      </Button>
-                    </NavigationMenuItem>
-
-                    {!userID && (
-                      <NavigationMenuItem>
-                        <Button variant="" onClick={renderLoginW}>
-                          {t.nav.login}
-                        </Button>
-                      </NavigationMenuItem>
-                    )}
-                  </NavigationMenuList>
-                </NavigationMenu>
-                <LanguageSwitcher locale={locale} label={t.nav.language} />
-                {autherizedUser && (
-                  <Suspense fallback={null}>
-                    <Profile t={t.profileMenu} locale={locale} />
-                  </Suspense>
-                )}
-              </div>
-              <div className="absolute left-0 inset-y-0 flex items-center md:hidden">
-                <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-                  <SheetTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label={t.nav.openMenu}>
-                      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-                      </svg>
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="left" className="grid grid-cols-3 [&>button]:hidden">
-                    <div className="space-y-1 top-6 relative">
-                      <div>
-                        {status === "authenticated" && adminAcc ? (
-                          <Button variant="ghost" asChild>
-                            <Link
-                              href={{
-                                pathname: "/Admin",
-                                query: { ...router.queryString },
-                              }}
-                            >
-                              {t.nav.adminConsole}
-                            </Link>
-                          </Button>
-                        ) : (
-                          <></>
-                        )}
-                      </div>
-                      <div>
-                        {status === "authenticated" && userID ? (
-                          <div>
-                            <Button variant="ghost" asChild>
-                              <Link href={{ pathname: "/dashboard", query: { ...router.queryString } }}>{t.nav.profile}</Link>
-                            </Button>
-                          </div>
-                        ) : (
-                          <></>
-                        )}
-                      </div>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          scrollToSection("#features");
-                          setMobileMenuOpen(false);
-                        }}
-                      >
-                        {t.nav.features}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          scrollToSection("#pricing");
-                          setMobileMenuOpen(false);
-                        }}
-                      >
-                        {t.nav.pricing}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          scrollToSection("#faq");
-                          setMobileMenuOpen(false);
-                        }}
-                      >
-                        {t.nav.faq}
-                      </Button>
-                      {status === "authenticated" || userID ? null : (
-                        <Button
-                          variant="outline"
-                          aria-label={t.nav.login}
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            renderLoginW();
-                          }}
-                        >
-                          {t.nav.login}
-                        </Button>
-                      )}
-                      <div className="pt-2">
-                        <LanguageSwitcher locale={locale} label={t.nav.language} />
-                      </div>
-                    </div>
-                  </SheetContent>
-                </Sheet>
-              </div>
-              {autherizedUser && (
-                <div className="absolute right-0 inset-y-0 flex items-center md:hidden">
-                  <Profile t={t.profileMenu} locale={locale} />
-                </div>
-              )}
-            </div>
-          </div>
-        </nav>
-
-        <main>
-          {/* Hero Section */}
-          <section className="relative overflow-hidden py-24 bg-linear-to-br from-red-900 to-gray-950 text-white">
-            {/* Dezente Deko-Flächen im Hintergrund */}
-            <div aria-hidden className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-red-500/20 blur-3xl" />
-            <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 w-80 h-80 rounded-full bg-yellow-400/10 blur-3xl" />
-            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                <div>
-                  <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight">
-                    {t.home.hero.titleBefore}
-                    <span className="text-red-300">{t.home.hero.titleHighlight}</span>
-                    {t.home.hero.titleAfter}
-                  </h1>
-                  <p className="text-xl mb-8 text-white/70">{t.home.hero.subtitle}</p>
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    {!userID && (
-                      <Button asChild className="bg-yellow-400 text-gray-900 hover:bg-yellow-300 font-semibold text-base px-8 py-3 h-auto shadow-lg">
-                        <a href={localizedPath("/ErstelleRestaurantAccount/FreeTier", locale)}>{t.home.hero.ctaPrimary}</a>
-                      </Button>
-                    )}
-                    {!userID && (
-                      <Button variant="outline" className="border-white/50 text-black hover:bg-white/10 font-medium text-base px-8 py-3 h-auto" onClick={renderLoginW}>
-                        {t.home.hero.ctaSecondary}
-                      </Button>
-                    )}
-                  </div>
-                  <a href={DEMO_MENU_URL} target="_blank" rel="noopener" className="mt-5 inline-flex items-center gap-2 text-yellow-300 font-medium underline underline-offset-4 hover:text-yellow-200">
-                    {t.home.hero.ctaDemo} →
-                  </a>
-                  <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-sm text-white/70">
-                    <div className="flex items-center">
-                      <span className="text-green-400 mr-2">✓</span>
-                      {t.home.hero.bullet1}
-                    </div>
-                    <div className="flex items-center">
-                      <span className="text-green-400 mr-2">✓</span>
-                      {t.home.hero.bullet2}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Produkt-Vorschau rechts */}
-                <div className="relative hidden lg:flex items-center justify-center">
-                  <div aria-hidden className="absolute w-72 h-72 rounded-full bg-red-400/25 blur-3xl" />
-                  <Image src={SpeiseKarteHandyNeu} alt={t.home.hero.phoneAlt} priority className="relative w-60 xl:w-68 h-auto rotate-3 rounded-3xl shadow-2xl ring-1 ring-white/20 transition-transform duration-300 hover:rotate-0" />
-                </div>
-              </div>
-            </div>
-          </section>
-          <section className="bg-white flex items-center justify-center py-12 px-4">
-            <div className="mx-auto max-w-6xl text-center">
-              <header className="mb-10">
-                <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-gray-900">{t.home.responsive.title}</h2>
-                <p className="mt-3 text-gray-500 text-sm sm:text-base">{t.home.responsive.subtitle}</p>
-              </header>
-              <div className="flex flex-col sm:flex-row gap-6 items-center justify-center w-full max-w-5xl mx-auto">
-                <div className="relative w-full max-w-sm sm:max-w-xs md:max-w-md aspect-4/3">
-                  <Image src={SpeiseKarteLaptopNeu} className="object-contain drop-shadow-2xl" alt={t.home.responsive.laptopAlt} />
-                </div>
-                <div className="relative w-full max-w-70 sm:max-w-30 md:max-w-62.5 aspect-9/16 sm:-ml-10 sm:translate-y-4">
-                  <Image src={SpeiseKarteHandyNeu} className="object-contain drop-shadow-2xl" alt={t.home.responsive.phoneAlt} />
-                </div>
-              </div>
-            </div>
-          </section>
-          <StepsSection t={t.home.steps} locale={locale} />
-          <ExplainCards t={t.home.features} />
-          <BenefitsSection t={t.home.benefits} />
-          {/* CTA Section */}
-          <section className="py-20 bg-linear-to-br from-red-800 to-red-950 text-white">
-            <div className="max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
-              <h2 className="text-3xl md:text-4xl font-bold mb-6">{t.home.cta.title}</h2>
-              <p className="text-xl mb-8 text-red-100">{t.home.cta.subtitle}</p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                {!userID && (
-                  <Button asChild className="bg-yellow-400 text-gray-900 hover:bg-yellow-300 font-semibold text-base px-10 py-3 h-auto shadow-lg">
-                    <a href={localizedPath("/ErstelleRestaurantAccount/FreeTier", locale)}>{t.home.cta.primary}</a>
-                  </Button>
-                )}
-                <Button asChild variant="outline" className="border-white/50 text-black hover:bg-white/10 font-medium text-base px-10 py-3 h-auto">
-                  <a href={DEMO_MENU_URL} target="_blank" rel="noopener">
-                    {t.home.hero.ctaDemo}
-                  </a>
-                </Button>
-                <Button asChild variant="outline" className="border-white/50 text-black hover:bg-white/10 font-medium text-base px-10 py-3 h-auto">
-                  <a href="#pricing">{t.home.cta.secondary}</a>
-                </Button>
-              </div>
-            </div>
-          </section>
-
-          {/* Pricing Preview */}
-          <section id="pricing" className="py-20 bg-gray-50">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="text-center mb-16">
-                <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">{t.home.pricing.title}</h2>
-                <p className="text-xl text-gray-600">{t.home.pricing.subtitle}</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-3 gap-10 items-stretch">
-                <Card className="flex flex-col h-full min-h-140 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-                  <CardHeader>
-                    <CardTitle>{t.home.pricing.starter.name}</CardTitle>
-                    <div className="text-3xl font-bold ">{t.home.pricing.free}</div>
-                  </CardHeader>
-
-                  <CardContent className="flex flex-col flex-1">
-                    <ul className="space-y-3 mb-8">
-                      {t.home.pricing.starter.features.map((feature) => (
-                        <li key={feature} className="flex items-center">
-                          <span className="text-green-500 mr-2">✓</span>
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-
-                    {/* Button nach unten drücken */}
-                    <div className="mt-auto">
-                      <Suspense fallback={null}>
-                        <FreeTierLink className="w-full" labels={t.links} locale={locale} />
-                      </Suspense>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="flex flex-col h-full min-h-140 border-2 border-amber-400 relative transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-                  <CardHeader>
-                    <CardTitle>{t.home.pricing.business.name}</CardTitle>
-                    <div className="text-3xl font-bold ">
-                      7.99€<span className="text-lg font-normal">{t.home.pricing.perMonth}</span>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="flex flex-col flex-1">
-                    <ul className="space-y-3 mb-8">
-                      {t.home.pricing.business.features.map((feature) => (
-                        <li key={feature} className="flex items-center">
-                          <span className="text-green-500 mr-2">✓</span>
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-
-                    {/* Button nach unten drücken */}
-                    <div className="mt-auto">
-                      <Suspense fallback={null}>
-                        <BusinessTierLink className="w-full bg-amber-400 hover:bg-amber-500 text-gray-900" labels={t.links} locale={locale} />
-                      </Suspense>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="flex flex-col h-full min-h-140 bg-linear-to-b from-red-800 to-red-900 text-white border-2 border-red-600 relative shadow-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
-                  <Badge className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-yellow-400 text-gray-900">{t.home.pricing.comingSoon}</Badge>
-                  <CardHeader>
-                    <CardTitle>{t.home.pricing.professional.name}</CardTitle>
-                    {/* Noch kein Preis festgelegt — statt eines einsamen "/Monat" */}
-                    <div className="text-3xl font-bold">{t.home.pricing.comingSoon}</div>
-                  </CardHeader>
-                  <CardContent className="flex flex-col flex-1">
-                    <ul className="space-y-3 mb-8">
-                      {t.home.pricing.professional.features.map((feature) => (
-                        <li key={feature} className="flex items-center">
-                          <span className="text-green-400 mr-2">✓</span>
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-          </section>
-          <FaqSection t={t.home.faq} />
-        </main>
-        <Suspense fallback={null}>
-          <FooterPart t={t.footer} locale={locale} />
-        </Suspense>
-        <div className="fixed align-top grid z-10 mt-0 top-0">
-          {renderLogin && <LoginForm renderLogin={setRenderLogin} t={t.auth} locale={locale} />}
-          {renderRegister && <Registrieren renderRegistrieren={setRenderRegister} />}
-        </div>
-      </div>
+    <div className="flex items-baseline gap-3">
+      <span className="font-[family-name:var(--font-menu)] text-2xl" style={{ color: INK }}>
+        {name}
+      </span>
+      {note && <span className="text-sm italic text-stone-500 hidden sm:inline">{note}</span>}
+      <span aria-hidden className="flex-1 border-b-2 border-dotted border-stone-400 translate-y-[-4px]" />
+      <span className="font-[family-name:var(--font-menu)] text-2xl tabular-nums" style={{ color: INK }}>
+        {price}
+      </span>
     </div>
   );
 }
 
-export default function HomePage({ t, locale }) {
-  return <HomeContent t={t} locale={locale} />;
+export default function HomePage({ locale }) {
+  const t = getDictionary(locale);
+  const c = COPY[locale] ?? COPY.en;
+  const signupHref = localizedPath("/ErstelleRestaurantAccount/FreeTier", locale);
+  const { starter, business, professional } = t.home.pricing;
+
+  return (
+    <div className={`${serif.variable} min-h-screen`} style={{ backgroundColor: PAPER, color: INK }}>
+      {/* Kopfzeile: schlicht, nicht sticky */}
+      <header className="border-b border-stone-300">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+          <Link href={localizedPath("/", locale)} className="font-[family-name:var(--font-menu)] text-xl tracking-tight">
+            WhatIsOnMyMenu
+          </Link>
+          <nav className="flex items-center gap-5 sm:gap-7 text-sm">
+            <a href="#so-gehts" className="hidden sm:inline hover:underline underline-offset-4">
+              {c.nav.steps}
+            </a>
+            <a href="#preise" className="hidden sm:inline hover:underline underline-offset-4">
+              {c.nav.pricing}
+            </a>
+            <a href="#fragen" className="hidden sm:inline hover:underline underline-offset-4">
+              {c.nav.faq}
+            </a>
+            {/* Nur die Teile des Woerterbuchs, die der Client wirklich braucht */}
+            <HomeNavActions t={{ auth: t.auth, links: t.links, nav: { language: t.nav.language }, profileMenu: t.profileMenu }} locale={locale} loginLabel={c.nav.login} className="hover:underline underline-offset-4" />
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        {/* Einstieg */}
+        <section className="max-w-6xl mx-auto px-5 sm:px-8 pt-14 sm:pt-20 pb-16 grid lg:grid-cols-[1.25fr_1fr] gap-12 lg:gap-6 items-end">
+          <div>
+            <p className="text-sm uppercase tracking-[0.18em] text-stone-500 mb-6">{c.hero.eyebrow}</p>
+            <h1 className="font-[family-name:var(--font-menu)] text-[2.6rem] leading-[1.05] sm:text-6xl lg:text-[4.4rem] font-normal">
+              {c.hero.titleA} <br className="hidden sm:block" />
+              <em style={{ color: WINE }}>{c.hero.titleB}</em>
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed text-stone-700">{c.hero.text}</p>
+            <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
+              <a href={signupHref} className="inline-block px-6 py-3 text-[15px] font-medium text-white transition-colors hover:opacity-90" style={{ backgroundColor: INK }}>
+                {c.hero.cta}
+              </a>
+              <a href={DEMO_MENU_URL} target="_blank" rel="noopener" className="text-[15px] underline underline-offset-4 decoration-stone-400 hover:decoration-current">
+                {c.hero.demo}
+              </a>
+            </div>
+            <p className="mt-6 text-sm text-stone-500">{c.hero.note}</p>
+          </div>
+
+          <figure className="relative justify-self-center lg:justify-self-end">
+            <div aria-hidden className="absolute -inset-x-6 top-10 bottom-[-1.5rem] border border-stone-300" />
+            <Image src={SpeiseKarteHandyNeu} alt={t.home.hero.phoneAlt} priority sizes="(min-width: 1024px) 280px, 240px" className="relative w-60 lg:w-70 h-auto rounded-[1.75rem] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]" />
+            <figcaption className="relative mt-8 text-xs text-stone-500 text-center">{c.hero.caption}</figcaption>
+          </figure>
+        </section>
+
+        {/* Vorher / nachher */}
+        <section className="border-y border-stone-300 bg-[#efe7d8]">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-20">
+            <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl max-w-2xl">{c.beforeAfter.title}</h2>
+            <div className="mt-10 hidden md:grid grid-cols-[1fr_1.2fr_1.2fr] gap-8 pb-3 text-xs uppercase tracking-[0.16em] text-stone-500 border-b border-stone-400">
+              <span />
+              <span>{c.beforeAfter.before}</span>
+              <span>{c.beforeAfter.after}</span>
+            </div>
+            <dl>
+              {c.beforeAfter.rows.map(([situation, before, after]) => (
+                <div key={situation} className="grid md:grid-cols-[1fr_1.2fr_1.2fr] gap-2 md:gap-8 py-6 border-b border-stone-300 last:border-b-0">
+                  <dt className="font-[family-name:var(--font-menu)] text-xl">{situation}</dt>
+                  <dd className="text-stone-500">{before}</dd>
+                  <dd className="text-stone-800">{after}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Laptop */}
+        <section className="max-w-6xl mx-auto px-5 sm:px-8 py-20 grid lg:grid-cols-[1fr_1.6fr] gap-10 items-center">
+          <div className="lg:pr-6">
+            <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl">{c.screens.title}</h2>
+            <p className="mt-5 text-stone-700 leading-relaxed">{c.screens.textA}</p>
+            <p className="mt-4 text-stone-700 leading-relaxed">{c.screens.textB}</p>
+          </div>
+          <Image src={SpeiseKarteLaptopNeu} alt={t.home.responsive.laptopAlt} sizes="(min-width: 1024px) 640px, 100vw" className="w-full h-auto drop-shadow-xl" />
+        </section>
+
+        {/* Schritte */}
+        <section id="so-gehts" className="border-t border-stone-300">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-20">
+            <div className="flex flex-wrap items-baseline justify-between gap-4">
+              <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl">{c.steps.title}</h2>
+              <a href={localizedPath("/WieFunktionierts", locale)} className="text-sm underline underline-offset-4 decoration-stone-400 hover:decoration-current">
+                {c.steps.guide}
+              </a>
+            </div>
+            <ol className="mt-10 grid md:grid-cols-3 gap-y-10 md:gap-x-12">
+              {t.home.steps.items.map((step, i) => (
+                <li key={step.title} className="border-t-2 pt-5" style={{ borderColor: INK }}>
+                  <span className="font-[family-name:var(--font-menu)] italic text-4xl" style={{ color: WINE }}>
+                    {i + 1}.
+                  </span>
+                  <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
+                  <p className="mt-2 text-stone-700 leading-relaxed">{step.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* Preise als Speisekarte */}
+        <section id="preise" className="px-5 sm:px-8 py-20 bg-[#efe7d8] border-y border-stone-300">
+          <div className="max-w-2xl mx-auto bg-[#fbf8f2] p-2 shadow-sm">
+            <div className="border border-stone-400 p-1">
+              <div className="border border-stone-400 px-6 sm:px-12 py-12">
+                <p className="text-center text-xs uppercase tracking-[0.3em] text-stone-500">{c.pricing.eyebrow}</p>
+                <h2 className="mt-2 text-center font-[family-name:var(--font-menu)] italic text-4xl">{c.pricing.title}</h2>
+                <div aria-hidden className="mx-auto mt-5 mb-10 w-16 border-t border-stone-400" />
+
+                <div className="space-y-10">
+                  <div>
+                    <PriceLine name={starter.name} note={c.pricing.freeNote} price={c.pricing.freePrice} />
+                    <p className="mt-2 text-sm italic text-stone-600 leading-relaxed">{starter.features.join(", ")}.</p>
+                  </div>
+                  <div>
+                    <PriceLine name={business.name} note={c.pricing.plusNote} price={c.pricing.plusPrice} />
+                    <p className="mt-2 text-sm italic text-stone-600 leading-relaxed">
+                      {business.features.filter((f) => f !== c.pricing.inheritsFree).join(", ")}. {c.pricing.plusSuffix}
+                    </p>
+                  </div>
+                  <div className="opacity-70">
+                    <PriceLine name={professional.name} note={c.pricing.premiumNote} price={c.pricing.premiumPrice} />
+                    <p className="mt-2 text-sm italic text-stone-600 leading-relaxed">
+                      {professional.features.filter((f) => f !== c.pricing.inheritsPlus).join(", ")}. {c.pricing.premiumSuffix}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 text-[15px]">
+                  <a href={signupHref} className="px-6 py-3 font-medium text-white hover:opacity-90" style={{ backgroundColor: INK }}>
+                    {c.pricing.cta}
+                  </a>
+                  <a href={localizedPath("/pricing", locale)} className="underline underline-offset-4 decoration-stone-400 hover:decoration-current">
+                    {c.pricing.details}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Fragen */}
+        <section id="fragen" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 grid lg:grid-cols-[1fr_2fr] gap-10">
+          <div>
+            <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl">{c.faq.title}</h2>
+            <p className="mt-4 text-stone-600">
+              {c.faq.missingA}{" "}
+              <a href="mailto:support@whatisonmymenu.com" className="underline underline-offset-4">
+                support@whatisonmymenu.com
+              </a>
+              .
+            </p>
+          </div>
+          <div className="border-t border-stone-400">
+            {t.home.faq.items.map((item) => (
+              <details key={item.q} className="group border-b border-stone-300 py-5">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-lg [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <span aria-hidden className="font-[family-name:var(--font-menu)] text-2xl leading-none text-stone-500 transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 max-w-2xl text-stone-700 leading-relaxed">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* Persoenliche Notiz statt CTA-Banner */}
+        <section className="border-t border-stone-300">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8 py-20">
+            <p className="font-[family-name:var(--font-menu)] text-2xl sm:text-3xl leading-snug">{c.note.text}</p>
+            <p className="mt-6 text-stone-600">
+              {c.note.signature} ·{" "}
+              <a href={localizedPath("/UnserTeam", locale)} className="underline underline-offset-4">
+                {c.note.more}
+              </a>
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <Suspense fallback={null}>
+        <FooterPart t={t.footer} locale={locale} />
+      </Suspense>
+    </div>
+  );
 }
