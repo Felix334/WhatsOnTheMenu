@@ -201,8 +201,8 @@ export default function HomePage({ locale }) {
           </div>
 
           <figure className="relative justify-self-center lg:justify-self-end">
-            <div aria-hidden className="absolute -inset-x-6 top-10 bottom-[-1.5rem] border border-stone-300" />
-            <Image src={SpeiseKarteHandyNeu} alt={t.home.hero.phoneAlt} priority sizes="(min-width: 1024px) 280px, 240px" className="relative w-60 lg:w-70 h-auto rounded-[1.75rem] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]" />
+            <div aria-hidden className="absolute -inset-x-6 top-1 bottom-[-1.5rem]" />
+            <Image src={SpeiseKarteHandyNeu} alt={t.home.hero.phoneAlt} priority sizes="(min-width: 1024px) 280px, 240px" className="relative w-60 lg:w-70 h-auto rounded-[1.75rem]" />
             <figcaption className="relative mt-8 text-xs text-stone-500 text-center">{c.hero.caption}</figcaption>
           </figure>
         </section>
