@@ -10,7 +10,7 @@ import { localizedPath } from "@/i18n/config";
 
 // Echte Beispiel-Speisekarte (Demo-Restaurant mit Premium-Abo) fuer die
 // "Beispiel ansehen"-Buttons. Restaurant-Daten sind nicht uebersetzt.
-export const DEMO_MENU_URL = "https://meinpremiumrestaurant.whatisonmymenu.com/";
+export const DEMO_MENU_URL = "https://mypremiumrestaurant.whatisonmymenu.com/";
 
 export function StepsSection({ t, locale }) {
   return (

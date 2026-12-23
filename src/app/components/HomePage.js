@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Fraunces } from "next/font/google";
+import QRCode from "qrcode";
 
 import { getDictionary, localizedPath } from "@/i18n";
 import { DEMO_MENU_URL } from "@/app/components/HomeSections";
@@ -39,6 +40,22 @@ const COPY = {
       demo: "Erst mal eine Beispielkarte ansehen",
       note: "Bis 80 Gerichte kostenlos. Keine Kreditkarte, kein Vertrag.",
       caption: "Die Demo-Karte, so wie ein Gast sie auf dem Handy sieht.",
+    },
+    qr: {
+      eyebrow: "Selbst ausprobieren",
+      title: "Scannen Sie den Code mit Ihrem Handy.",
+      text: "Öffnen Sie die Kamera und halten Sie sie auf den Code. Ihre Gäste erleben es am Tisch genauso: kein App-Download, keine Anmeldung, die Karte öffnet sich direkt im Browser.",
+      points: [
+        "Der QR-Code wird beim Anlegen automatisch erstellt, auch im kostenlosen Tarif.",
+        "Er bleibt immer derselbe. Sie ändern die Karte, nicht den Aufsteller.",
+        "Im Dashboard erstellen Sie Tischaufsteller mit Tischnummer, fertig zum Ausdrucken.",
+      ],
+      mobile: "Schon auf dem Handy? Beispielkarte direkt öffnen",
+      cardRestaurant: "Demo-Restaurant",
+      cardTitle: "Speisekarte",
+      cardTable: "Tisch 4",
+      cardHint: "Code scannen · Karte ansehen",
+      qrAlt: "QR-Code, der die Demo-Speisekarte öffnet",
     },
     beforeAfter: {
       title: "Was sich im Alltag ändert",
@@ -91,6 +108,22 @@ const COPY = {
       demo: "See a sample menu first",
       note: "Up to 80 dishes free. No credit card, no contract.",
       caption: "The demo menu, as a guest sees it on their phone.",
+    },
+    qr: {
+      eyebrow: "Try it yourself",
+      title: "Scan the code with your phone.",
+      text: "Open your camera and point it at the code. That's exactly what your guests do at the table: no app to download, no sign-up, the menu opens straight in the browser.",
+      points: [
+        "Your QR code is created automatically when you sign up, on the free plan too.",
+        "It never changes. You update the menu, not the table card.",
+        "In the dashboard you can make table cards with table numbers, ready to print.",
+      ],
+      mobile: "Already on your phone? Open the sample menu",
+      cardRestaurant: "Demo restaurant",
+      cardTitle: "Menu",
+      cardTable: "Table 4",
+      cardHint: "Scan the code · see the menu",
+      qrAlt: "QR code that opens the demo menu",
     },
     beforeAfter: {
       title: "What changes day to day",
@@ -146,6 +179,27 @@ function PriceLine({ name, note, price }) {
         {price}
       </span>
     </div>
+  );
+}
+
+// QR-Code als SVG-Pfad, serverseitig und synchron erzeugt (kein Client-JS,
+// kein dangerouslySetInnerHTML). Ein Pfad mit einem 1x1-Rechteck pro Modul.
+function QrSvg({ value, label, className }) {
+  const { modules } = QRCode.create(value, { errorCorrectionLevel: "M" });
+  const { size, data } = modules;
+  const quiet = 2;
+  let d = "";
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (data[y * size + x]) d += `M${x + quiet} ${y + quiet}h1v1h-1z`;
+    }
+  }
+  const full = size + quiet * 2;
+  return (
+    <svg viewBox={`0 0 ${full} ${full}`} role="img" aria-label={label} className={className} shapeRendering="crispEdges">
+      <rect width={full} height={full} fill="#fff" />
+      <path d={d} fill={INK} />
+    </svg>
   );
 }
 
@@ -205,6 +259,46 @@ export default function HomePage({ locale }) {
             <Image src={SpeiseKarteHandyNeu} alt={t.home.hero.phoneAlt} priority sizes="(min-width: 1024px) 280px, 240px" className="relative w-60 lg:w-70 h-auto rounded-[1.75rem]" />
             <figcaption className="relative mt-8 text-xs text-stone-500 text-center">{c.hero.caption}</figcaption>
           </figure>
+        </section>
+
+        {/* QR-Code zum Ausprobieren: Tischaufsteller mit echtem Code auf die Demo-Karte */}
+        <section className="border-t border-stone-300">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-20 grid md:grid-cols-[auto_1fr] gap-12 md:gap-16 items-center">
+            <div className="justify-self-center bg-[#fbf8f2] p-2 shadow-sm -rotate-1">
+              <div className="border border-stone-400 p-1">
+                <div className="border border-stone-400 px-8 py-7 w-64 text-center">
+                  <p className="text-[11px] uppercase tracking-[0.3em] text-stone-500">{c.qr.cardRestaurant}</p>
+                  <p className="mt-1 font-[family-name:var(--font-menu)] italic text-3xl">{c.qr.cardTitle}</p>
+                  <div aria-hidden className="mx-auto mt-3 mb-5 w-10 border-t border-stone-400" />
+                  <a href={DEMO_MENU_URL} target="_blank" rel="noopener" className="block">
+                    <QrSvg value={DEMO_MENU_URL} label={c.qr.qrAlt} className="w-full h-auto" />
+                  </a>
+                  <p className="mt-5 font-[family-name:var(--font-menu)] text-xl" style={{ color: WINE }}>
+                    {c.qr.cardTable}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">{c.qr.cardHint}</p>
+                </div>
+              </div>
+            </div>
+            <div className="max-w-xl">
+              <p className="text-sm uppercase tracking-[0.18em] text-stone-500 mb-4">{c.qr.eyebrow}</p>
+              <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl">{c.qr.title}</h2>
+              <p className="mt-5 text-stone-700 leading-relaxed">{c.qr.text}</p>
+              <ul className="mt-6 space-y-3">
+                {c.qr.points.map((point) => (
+                  <li key={point} className="flex gap-3 text-stone-700 leading-relaxed">
+                    <span aria-hidden className="font-[family-name:var(--font-menu)]" style={{ color: WINE }}>
+                      —
+                    </span>
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <a href={DEMO_MENU_URL} target="_blank" rel="noopener" className="mt-7 inline-block text-[15px] underline underline-offset-4 decoration-stone-400 hover:decoration-current md:hidden">
+                {c.qr.mobile}
+              </a>
+            </div>
+          </div>
         </section>
 
         {/* Vorher / nachher */}
