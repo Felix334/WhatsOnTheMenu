@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 const updateSchema = z.object({ id: z.string().min(1).max(64), handled: z.boolean() });
+const deleteSchema = updateSchema.pick({ id: true });
 
 // Zusätzlich zur Middleware — jede Route prüft die Rolle selbst
 async function isAdmin(req) {
@@ -42,6 +43,27 @@ export async function PATCH(req) {
   } catch (err) {
     if (err?.code === "P2025") return NextResponse.json({ message: "Meldung nicht gefunden" }, { status: 404 });
     console.error("Content report update error:", err);
+    return NextResponse.json({ message: "Server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req) {
+  if (!(await isAdmin(req))) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+
+  const parsed = deleteSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ message: "Ungültige Angaben" }, { status: 400 });
+
+  try {
+    // Nur erledigte Meldungen — eine offene darf nie ungeprüft verschwinden
+    const { count } = await prisma.contentReport.deleteMany({
+      where: { id: parsed.data.id, handledAt: { not: null } },
+    });
+    if (count === 0) {
+      return NextResponse.json({ message: "Meldung nicht gefunden oder noch offen" }, { status: 409 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Content report delete error:", err);
     return NextResponse.json({ message: "Server error" }, { status: 500 });
   }
 }

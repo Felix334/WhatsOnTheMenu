@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 // Von Gästen gemeldete Inhalte (Link "Inhalt melden" auf jeder Speisekarte)
 export default function ReportsPanel() {
   const [reports, setReports] = useState(null);
   const [failed, setFailed] = useState(false);
   const [pendingId, setPendingId] = useState(null);
+  const [deleteId, setDeleteId] = useState(null); // Meldung, deren Löschen bestätigt werden soll
 
   useEffect(() => {
     fetch("/api/Admin/contentReports")
@@ -32,6 +34,24 @@ export default function ReportsPanel() {
       setReports((prev) => prev.map((r) => (r.id === id ? report : r)));
     } catch {
       toast.error("Meldung konnte nicht geändert werden");
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  const deleteReport = async (id) => {
+    setPendingId(id);
+    try {
+      const res = await fetch("/api/Admin/contentReports", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error("Delete failed");
+      setReports((prev) => prev.filter((r) => r.id !== id));
+      toast.success("Meldung gelöscht");
+    } catch {
+      toast.error("Meldung konnte nicht gelöscht werden");
     } finally {
       setPendingId(null);
     }
@@ -65,10 +85,24 @@ export default function ReportsPanel() {
               <Button size="sm" disabled={pendingId === r.id} onClick={() => setHandled(r.id, !r.handledAt)}>
                 {r.handledAt ? "Wieder öffnen" : "Als erledigt markieren"}
               </Button>
+              {r.handledAt && (
+                <Button size="sm" variant="destructive" disabled={pendingId === r.id} onClick={() => setDeleteId(r.id)}>
+                  Löschen
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
       ))}
+
+      <ConfirmDialog
+        open={deleteId !== null}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        title="Meldung endgültig löschen?"
+        description="Begründung und Kontaktdaten werden dauerhaft entfernt. Die Speisekarte selbst bleibt unverändert."
+        confirmLabel="Löschen"
+        onConfirm={() => deleteReport(deleteId)}
+      />
     </div>
   );
 }
