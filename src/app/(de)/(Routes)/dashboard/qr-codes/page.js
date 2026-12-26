@@ -89,7 +89,6 @@ function buildPrintHTML(items, restaurantName, tq, lang) {
 </html>`;
 }
 
-// Aufsteller als PNG (A4 bei 300 dpi) — gleiche Vorlage wie der Druck, nur als Bilddatei
 const PX_PER_MM = 2480 / 210;
 const mm = (v) => Math.round(v * PX_PER_MM);
 

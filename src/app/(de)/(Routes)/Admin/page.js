@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
 import MessagesPanel from "./components/MessagesPanel";
+import ReportsPanel from "./components/ReportsPanel";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { Menu, Users, Settings, Mail, Landmark, Plus, Calendar, Phone, MapPin, User, Store, HandCoinsIcon, Copy } from "lucide-react";
+import { Menu, Users, Settings, Mail, Landmark, Plus, Calendar, Phone, MapPin, User, Store, HandCoinsIcon, Copy, Flag } from "lucide-react";
 
 export default function AdminConsole() {
   /* ---------------- State ---------------- */
@@ -110,6 +111,10 @@ export default function AdminConsole() {
             <Mail className="w-4 h-4" /> Nachrichten
           </Button>
 
+          <Button variant="ghost" className="justify-start gap-2" onClick={() => setActivePage("reports")}>
+            <Flag className="w-4 h-4" /> Meldungen
+          </Button>
+
           <Button variant="ghost" className="justify-start gap-2" onClick={() => setActivePage("finances")}>
             <Landmark className="w-4 h-4" /> Finanzen
           </Button>
@@ -126,6 +131,7 @@ export default function AdminConsole() {
         {activePage === "settings" && renderSettings()}
         {activePage === "abboRequests" && renderAbboRequests()}
         {activePage === "messages" && renderMessages()}
+        {activePage === "reports" && <ReportsPanel />}
         {activePage === "finances" && renderFinances()}
         {activePage === "supabase" && renderSupabaseUsage()}
       </main>

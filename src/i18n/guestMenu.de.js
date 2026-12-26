@@ -110,6 +110,24 @@ const guestMenu = {
   footer: {
     credit: "Digitale Speisekarte per QR-Code – erstellt mit",
     cta: "Kostenlose digitale Speisekarte für dein Restaurant",
+    report: "Inhalt melden",
+  },
+  report: {
+    title: "Inhalt melden",
+    description: "Hältst du einen Inhalt auf dieser Speisekarte für rechtswidrig? Deine Meldung geht an den Betreiber der Plattform, nicht an das Restaurant.",
+    reason: "Was möchtest du melden und warum?",
+    reasonPlaceholder: "Welcher Text oder welches Bild ist betroffen, und warum hältst du es für rechtswidrig?",
+    name: "Name",
+    email: "E-Mail",
+    contactHint: "Bitte gib Name und E-Mail an, damit wir dir antworten können. Bei Meldungen zu sexuellem Kindesmissbrauch kannst du beides weglassen.",
+    goodFaith: "Ich bestätige, dass meine Angaben nach bestem Wissen richtig und vollständig sind.",
+    invalid: "Bitte prüfe deine Angaben. Die Begründung braucht mindestens 10 Zeichen.",
+    failed: "Die Meldung konnte nicht gesendet werden. Bitte versuche es später noch einmal.",
+    sending: "Wird gesendet...",
+    submit: "Meldung absenden",
+    sentTitle: "Meldung eingegangen",
+    sentText: "Danke für deinen Hinweis. Wir prüfen ihn und melden uns, falls du eine E-Mail-Adresse angegeben hast.",
+    close: "Schließen",
   },
 };
 

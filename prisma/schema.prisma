@@ -130,6 +130,22 @@ model RestaurantClaim {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 }
 
+/// Von Gästen gemeldete Inhalte (Art. 16 DSA), sichtbar im Admin-Bereich.
+/// Bewusst ohne Relation: die Meldung bleibt nachvollziehbar, auch wenn das Restaurant gelöscht wird.
+model ContentReport {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  restaurantName String
+  reason         String
+  reporterName   String?
+  reporterEmail  String?
+  createdAt      DateTime  @default(now())
+  /// null = offen
+  handledAt      DateTime?
+
+  @@index([handledAt, createdAt])
+}
+
 model Calendar {
   id               String            @id @default(cuid())
   date             DateTime

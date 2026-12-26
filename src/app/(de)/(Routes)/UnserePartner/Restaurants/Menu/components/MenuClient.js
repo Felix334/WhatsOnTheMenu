@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { QRCodeSVG } from "qrcode.react";
 import { useRouter } from "next/navigation";
 
@@ -844,6 +845,9 @@ const QRModal = ({ orderId, tableNumber, googleReviewUrl, onClose }) => {
   );
 };
 
+// Erst beim Anklicken laden — die wenigsten Gäste brauchen den Dialog
+const ReportContentDialog = dynamic(() => import("./ReportContentDialog"), { ssr: false });
+
 // ─── Footer / Attribution ─────────────────────────────────────────────────────
 // Erscheint auf jeder öffentlichen Speisekarte. Bewusst ein echter, crawlbarer
 // <a> ohne rel="nofollow": Wenn Restaurants ihre Karten-URL von der eigenen
@@ -852,8 +856,9 @@ const QRModal = ({ orderId, tableNumber, googleReviewUrl, onClose }) => {
 // Kunden-Subdomains (restaurantname.whatisonmymenu.com) aufs Hauptportal zeigt.
 const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://www.whatisonmymenu.com";
 
-const MenuFooter = ({ orderMode }) => {
+const MenuFooter = ({ orderMode, restaurantId }) => {
   const { t } = useGuestText();
+  const [reportOpen, setReportOpen] = useState(false);
   return (
     <footer className={`mt-auto w-full border-t border-black/5 bg-white/70 backdrop-blur-sm ${orderMode ? "mb-20" : ""}`}>
       <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col items-center gap-1.5 text-center">
@@ -863,7 +868,12 @@ const MenuFooter = ({ orderMode }) => {
         <a href={`${SITE_URL}${t.pricingPath}`} rel="noopener" className="text-xs text-gray-400 underline hover:text-gray-600 transition-colors">
           {t.footer.cta}
         </a>
+        {/* Meldeweg nach Art. 16 DSA — muss auf jeder Karte erreichbar bleiben */}
+        <button type="button" onClick={() => setReportOpen(true)} className="mt-1 text-xs text-gray-500 underline hover:text-gray-700 transition-colors cursor-pointer">
+          {t.footer.report}
+        </button>
       </div>
+      {reportOpen && <ReportContentDialog restaurantId={restaurantId} t={t.report} open onOpenChange={setReportOpen} />}
     </footer>
   );
 };
@@ -993,7 +1003,7 @@ const MenuClient = ({ serverData }) => {
         </>
       )}
 
-      <MenuFooter orderMode={orderMode} />
+      <MenuFooter restaurantId={serverData?.id} orderMode={orderMode} />
 
       {orderMode && <CartBar cart={cart} onOrder={() => setOrderStep("confirm")} />}
 

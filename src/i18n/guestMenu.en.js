@@ -108,6 +108,24 @@ const guestMenu = {
   footer: {
     credit: "Digital QR code menu – made with",
     cta: "Free digital menu for your restaurant",
+    report: "Report content",
+  },
+  report: {
+    title: "Report content",
+    description: "Do you believe something on this menu is illegal? Your report goes to the platform operator, not to the restaurant.",
+    reason: "What would you like to report, and why?",
+    reasonPlaceholder: "Which text or image is affected, and why do you believe it is illegal?",
+    name: "Name",
+    email: "Email",
+    contactHint: "Please give your name and email so we can reply. You may leave both out when reporting child sexual abuse.",
+    goodFaith: "I confirm that, to the best of my knowledge, my information is accurate and complete.",
+    invalid: "Please check your details. The reason needs at least 10 characters.",
+    failed: "Your report could not be sent. Please try again later.",
+    sending: "Sending...",
+    submit: "Send report",
+    sentTitle: "Report received",
+    sentText: "Thank you for letting us know. We will review it and get back to you if you gave an email address.",
+    close: "Close",
   },
 };
 

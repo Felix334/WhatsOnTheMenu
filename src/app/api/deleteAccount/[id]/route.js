@@ -5,6 +5,7 @@ import { stripe } from "@/lib/stripe";
 import { removeStorageFolder } from "@/lib/supabase";
 import { MENU_IMAGE_BUCKET, bgImageFolder } from "@/lib/schemas/menuImage";
 
+
 export async function DELETE(request, { params }) {
   const { id } = await params;
 

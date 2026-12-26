@@ -45,7 +45,6 @@ async function handleUserRequest(role, searchData) {
           subscriptionStatus: true
         },
       });
-      devLog("User List:", userList);
       return userList;
     }
   }
