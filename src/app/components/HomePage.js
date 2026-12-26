@@ -74,6 +74,19 @@ const COPY = {
       textB: "Schrift und Farben wählen Sie selbst. Ab Plus läuft die Karte auf Wunsch unter einer eigenen Adresse.",
     },
     steps: { title: "So kommen Sie hin", guide: "Ausführliche Anleitung" },
+    service: {
+      eyebrow: "Keine Zeit zum Abtippen?",
+      title: "Wir bauen Ihre Karte für Sie.",
+      text: "Sie schicken uns Ihre jetzige Speisekarte, wir legen daraus die digitale an. Danach gehört sie Ihnen, und Sie ändern Preise und Gerichte selbst, wann immer Sie wollen.",
+      points: [
+        ["Karte schicken", "Ein PDF oder gut lesbare Fotos per E-Mail genügen."],
+        ["Wir tragen alles ein", "Kategorien, Gerichte und Preise, dazu Farben und Schrift passend zu Ihrem Restaurant. Allergene übernehmen wir nach Ihren Angaben."],
+        ["Prüfen und übernehmen", "Sie bekommen einen Link, melden sich mit Google an, und die Karte liegt in Ihrem Konto."],
+      ],
+      cta: "Karte bauen lassen",
+      note: "Schreiben Sie uns unverbindlich. Was es kostet, erfahren Sie, bevor wir anfangen.",
+      mailSubject: "Speisekarte bauen lassen",
+    },
     pricing: {
       eyebrow: "Tarife",
       title: "Die Preiskarte",
@@ -142,6 +155,19 @@ const COPY = {
       textB: "You choose the fonts and colours. From Plus, the menu can run at its own web address.",
     },
     steps: { title: "How to get there", guide: "Step-by-step guide" },
+    service: {
+      eyebrow: "No time to type it all in?",
+      title: "We'll build your menu for you.",
+      text: "Send us the menu you have now and we'll turn it into a digital one. After that it's yours, and you can change prices and dishes yourself whenever you like.",
+      points: [
+        ["Send your menu", "A PDF or clear photos by email will do."],
+        ["We enter everything", "Categories, dishes and prices, with colours and fonts to suit your restaurant. We add allergens based on the details you give us."],
+        ["Check it and take over", "You get a link, sign in with Google, and the menu is in your account."],
+      ],
+      cta: "Have your menu built",
+      note: "Asking doesn't commit you to anything. You'll know the cost before we start.",
+      mailSubject: "Please build my menu",
+    },
     pricing: {
       eyebrow: "Plans",
       title: "The price list",
@@ -352,6 +378,30 @@ export default function HomePage({ locale }) {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* Karte bauen lassen: Anfrage per E-Mail, Uebergabe laeuft ueber den Uebernahme-Link (/beanspruchen) */}
+        <section id="karte-bauen-lassen" className="border-t border-stone-300">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-20 grid lg:grid-cols-2 gap-12 lg:gap-16">
+            <div>
+              <p className="text-sm uppercase tracking-[0.18em] text-stone-500 mb-4">{c.service.eyebrow}</p>
+              <h2 className="font-[family-name:var(--font-menu)] text-3xl sm:text-4xl">{c.service.title}</h2>
+              <p className="mt-5 text-stone-700 leading-relaxed">{c.service.text}</p>
+              <a href={`mailto:support@whatisonmymenu.com?subject=${encodeURIComponent(c.service.mailSubject)}`} className="mt-8 inline-block px-6 py-3 text-[15px] font-medium text-white transition-colors hover:opacity-90" style={{ backgroundColor: WINE }}>
+                {c.service.cta}
+              </a>
+              <p className="mt-4 text-sm text-stone-500">{c.service.note}</p>
+              <p className="mt-1 text-sm text-stone-500 select-all">support@whatisonmymenu.com</p>
+            </div>
+            <dl className="border-t border-stone-400">
+              {c.service.points.map(([title, text]) => (
+                <div key={title} className="border-b border-stone-300 py-5">
+                  <dt className="font-[family-name:var(--font-menu)] text-xl">{title}</dt>
+                  <dd className="mt-1 text-stone-700 leading-relaxed">{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
