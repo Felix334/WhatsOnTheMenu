@@ -39,7 +39,7 @@ function buildLlmsTxt() {
 
 WhatIsOnMyMenu is a browser-based SaaS for restaurant owners. The owner builds the menu in a web editor (categories, dishes, prices, size variants, EU allergens and additives), and the platform generates a QR code that opens the menu on the guest's phone. Changes are live right after saving; the QR code never changes.
 
-Owners who don't want to enter the menu themselves can have it built for them: they email their current menu (PDF or photos) to support@whatisonmymenu.com, and receive a link to take over the finished menu in their own account. The cost is agreed before work starts.
+Owners who don't want to enter the menu themselves can have it built for them free of charge: they email their current menu (PDF or photos) to support@whatisonmymenu.com, and receive a link to take over the finished menu in their own account. The menu is handed over on the Free plan; no paid plan is required.
 
 The service is run by a single founder in Germany. The site is available in English (no URL prefix) and German (\`/de\`). Terms of service, privacy policy and withdrawal policy exist only in German, and the German wording of the legal notice is binding.
 

@@ -76,16 +76,16 @@ const COPY = {
     steps: { title: "So kommen Sie hin", guide: "Ausführliche Anleitung" },
     service: {
       eyebrow: "Keine Zeit zum Abtippen?",
-      title: "Wir bauen Ihre Karte für Sie.",
+      title: "Wir bauen Ihre Karte. Kostenlos.",
       text: "Sie schicken uns Ihre jetzige Speisekarte, wir legen daraus die digitale an. Danach gehört sie Ihnen, und Sie ändern Preise und Gerichte selbst, wann immer Sie wollen.",
       points: [
         ["Karte schicken", "Ein PDF oder gut lesbare Fotos per E-Mail genügen."],
         ["Wir tragen alles ein", "Kategorien, Gerichte und Preise, dazu Farben und Schrift passend zu Ihrem Restaurant. Allergene übernehmen wir nach Ihren Angaben."],
         ["Prüfen und übernehmen", "Sie bekommen einen Link, melden sich mit Google an, und die Karte liegt in Ihrem Konto."],
       ],
-      cta: "Karte bauen lassen",
-      note: "Schreiben Sie uns unverbindlich. Was es kostet, erfahren Sie, bevor wir anfangen.",
-      mailSubject: "Speisekarte bauen lassen",
+      cta: "Karte kostenlos bauen lassen",
+      note: "Das Anlegen kostet Sie nichts, und Sie gehen damit kein Abo ein.",
+      mailSubject: "Speisekarte kostenlos bauen lassen",
     },
     pricing: {
       eyebrow: "Tarife",
@@ -157,16 +157,16 @@ const COPY = {
     steps: { title: "How to get there", guide: "Step-by-step guide" },
     service: {
       eyebrow: "No time to type it all in?",
-      title: "We'll build your menu for you.",
+      title: "We'll build your menu. For free.",
       text: "Send us the menu you have now and we'll turn it into a digital one. After that it's yours, and you can change prices and dishes yourself whenever you like.",
       points: [
         ["Send your menu", "A PDF or clear photos by email will do."],
         ["We enter everything", "Categories, dishes and prices, with colours and fonts to suit your restaurant. We add allergens based on the details you give us."],
         ["Check it and take over", "You get a link, sign in with Google, and the menu is in your account."],
       ],
-      cta: "Have your menu built",
-      note: "Asking doesn't commit you to anything. You'll know the cost before we start.",
-      mailSubject: "Please build my menu",
+      cta: "Get your menu built for free",
+      note: "Setting it up costs you nothing, and it doesn't sign you up for a paid plan.",
+      mailSubject: "Please build my menu (free setup)",
     },
     pricing: {
       eyebrow: "Plans",
