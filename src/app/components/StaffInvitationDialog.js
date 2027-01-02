@@ -39,6 +39,7 @@ export default function StaffInvitationDialog() {
   if (status !== "authenticated" || invitations.length === 0) return null;
 
   const invite = invitations[0];
+  const roleNames = invite.roleAssignments?.map((a) => a.role.name).join(", ") || ROLE_LABELS[invite.role] || "Mitarbeiter";
   const currentRole = session?.user?.role;
   // Owner/Admin behalten ihre Hauptrolle – die serverseitige Prüfung stuft sie nie herab.
   const hasElevatedRole = currentRole && currentRole !== "User";
@@ -56,13 +57,13 @@ export default function StaffInvitationDialog() {
         toast.error("Aktion fehlgeschlagen");
         return;
       }
-      const data = await res.json().catch(() => ({}));
       setInvitations((prev) => prev.filter((i) => i.id !== invite.id));
 
       if (action === "accept") {
         toast.success(`Einladung von „${invite.restaurant?.name ?? "Restaurant"}“ angenommen`);
-        // Session/JWT neu laden, damit die neue Rolle & Mitgliedschaft sofort greifen.
-        if (data.roleChanged) await update();
+        // Session/JWT neu laden, damit die neue Rolle & Mitgliedschaft sofort greifen —
+        // auch bei Ownern, deren Hauptrolle gleich bleibt.
+        await update();
       } else {
         toast.success("Einladung abgelehnt");
       }
@@ -78,7 +79,7 @@ export default function StaffInvitationDialog() {
           <DialogTitle>Einladung ins Team</DialogTitle>
           <DialogDescription>
             <strong>{invite.restaurant?.name ?? "Ein Restaurant"}</strong> möchte dich als{" "}
-            <strong>{ROLE_LABELS[invite.role] ?? invite.role}</strong> hinzufügen.
+            <strong>{roleNames}</strong> hinzufügen.
           </DialogDescription>
         </DialogHeader>
 

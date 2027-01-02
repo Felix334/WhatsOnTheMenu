@@ -12,7 +12,7 @@ export async function GET(req) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertCalendarAccess(req, restaurantId);
+    const access = await assertCalendarAccess(req, restaurantId, "readCalendar");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }
@@ -38,7 +38,7 @@ export async function POST(req) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertCalendarAccess(req, restaurantId);
+    const access = await assertCalendarAccess(req, restaurantId, "createEvent");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }

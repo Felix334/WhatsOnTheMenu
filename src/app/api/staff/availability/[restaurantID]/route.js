@@ -14,7 +14,8 @@ export async function GET(req, { params }) {
       { status: 403 }
     );
   }
-  if (!can(access, "availability")) {
+  // Der Kalender braucht dieselbe Gerichteliste zur Auswahl des Tagesgerichts.
+  if (!can(access, "editAvailability", "createEvent", "editEvent")) {
     return NextResponse.json(
       { error: "Deine Rolle hat keine Berechtigung für die Verfügbarkeitsverwaltung." },
       { status: 403 }

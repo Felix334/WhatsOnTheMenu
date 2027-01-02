@@ -21,6 +21,7 @@ export async function GET(req) {
     select: {
       id: true,
       role: true,
+      roleAssignments: { select: { role: { select: { name: true } } } },
       restaurant: { select: { name: true } },
     },
     orderBy: { createdAt: "desc" },

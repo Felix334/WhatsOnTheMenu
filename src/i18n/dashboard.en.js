@@ -52,6 +52,7 @@ const dashboard = {
     title: "Edit menu",
     print: "Print",
     orders: "Orders",
+    settings: "Settings",
     guestView: "Guest view",
     add: "Add",
     quickAdd: "Quick add",

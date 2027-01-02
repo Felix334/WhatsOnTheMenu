@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { toast } from "sonner";
 import { DynamicLink } from "@/app/components/DynamicLink";
 import UiLanguageSwitcher from "@/app/components/UiLanguageSwitcher";
+import { useStaffAccess } from "@/app/components/useStaffAccess";
 import { localizedPath } from "@/i18n/config";
 
 // Aus dem Woerterbuch gebaut statt fest verdrahtet — die Schluessel
@@ -18,7 +19,7 @@ const STATUS_COLOR = {
   confirmed: "bg-blue-100 text-blue-800 border-blue-200",
 };
 
-function OrderCard({ order, onStatusChange, to }) {
+function OrderCard({ order, onStatusChange, to, can }) {
   const items = Array.isArray(order.items) ? order.items : [];
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const age = Math.floor((Date.now() - new Date(order.createdAt)) / 60000);
@@ -51,12 +52,12 @@ function OrderCard({ order, onStatusChange, to }) {
       {order.note && <p className="text-sm text-gray-500 italic bg-gray-50 rounded-xl px-3 py-2">📝 {order.note}</p>}
 
       <div className="flex gap-2 pt-1">
-        {order.status === "pending" && (
+        {order.status === "pending" && can("confirmOrder") && (
           <button onClick={() => onStatusChange(order.id, "confirmed")} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl py-2 transition-colors">
             {to.accept}
           </button>
         )}
-        {(order.status === "pending" || order.status === "confirmed") && (
+        {(order.status === "pending" || order.status === "confirmed") && can("completeOrder") && (
           <button onClick={() => onStatusChange(order.id, "done")} className="flex-1 bg-gray-900 hover:bg-gray-700 text-white text-sm font-semibold rounded-xl py-2 transition-colors">
             {to.markDone}
           </button>
@@ -74,11 +75,11 @@ function BestellungenContent() {
   const searchParams = useSearchParams();
   const restaurantID = searchParams.get("restaurantID");
 
+  const { can, loading: accessLoading } = useStaffAccess(restaurantID);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchOrders = useCallback(async () => {
-    if (session?.user?.subscription !== "Professional") return;
     if (!restaurantID) return;
     try {
       const res = await fetch(`/api/orders/list/${restaurantID}`);
@@ -89,7 +90,7 @@ function BestellungenContent() {
     } finally {
       setLoading(false);
     }
-  }, [restaurantID, session?.user?.subscription]);
+  }, [restaurantID]);
 
   useEffect(() => {
     fetchOrders();
@@ -108,7 +109,6 @@ function BestellungenContent() {
   }, [fetchOrders]);
 
   const handleStatusChange = async (orderId, newStatus) => {
-    if (session?.user?.subscription !== "Professional") return;
     const res = await fetch(`/api/orders/${orderId}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -127,11 +127,11 @@ function BestellungenContent() {
     }
   };
 
-  if (status === "loading" || loading) {
+  if (status === "loading" || loading || accessLoading) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.loading}</div>;
   }
 
-  if (!session) {
+  if (!session || !can("readOrder")) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.noAccess}</div>;
   }
 
@@ -166,7 +166,7 @@ function BestellungenContent() {
               <div className="space-y-3">
                 <h2 className="text-sm font-semibold text-amber-700 uppercase tracking-wide">Neu ({pending.length})</h2>
                 {pending.map((o) => (
-                  <OrderCard key={o.id} order={o} onStatusChange={handleStatusChange} to={to} />
+                  <OrderCard key={o.id} order={o} onStatusChange={handleStatusChange} to={to} can={can} />
                 ))}
               </div>
             )}
@@ -174,7 +174,7 @@ function BestellungenContent() {
               <div className="space-y-3">
                 <h2 className="text-sm font-semibold text-blue-700 uppercase tracking-wide">{to.inProgress} ({confirmed.length})</h2>
                 {confirmed.map((o) => (
-                  <OrderCard key={o.id} order={o} onStatusChange={handleStatusChange} to={to} />
+                  <OrderCard key={o.id} order={o} onStatusChange={handleStatusChange} to={to} can={can} />
                 ))}
               </div>
             )}
@@ -198,7 +198,9 @@ export default function Bestellungen() {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.noAccess}</div>;
   }
 
-  if (session.user.subscription !== "Professional") {
+  // Das eigene Abo sagt nichts über Restaurants, in denen jemand nur mitarbeitet;
+  // dort entscheidet die API.
+  if (session.user.subscription !== "Professional" && !session.user.staffMemberships?.length) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-md w-full text-center space-y-4">

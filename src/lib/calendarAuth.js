@@ -7,34 +7,34 @@ import { getStaffAccess, can } from "@/lib/staffAuth";
 // FreeTier/NoSubscription haben keinen Zugriff; Professional/Business haben je ein Limit.
 export { CALENDAR_ENTRY_LIMITS } from "@/lib/calendarLimits";
 
-export async function assertCalendarAccess(req, restaurantId) {
+//
+// permissions: Rechte aus dem Permission-Enum, von denen Mitarbeiter mindestens
+// eines brauchen. Ohne Angabe bekommt nur der Owner Zugriff (fail closed).
+export async function assertCalendarAccess(req, restaurantId, ...permissions) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   if (!token) {
     return { ok: false, status: 401, message: "Unauthorized" };
   }
 
-  if (token.role === "Owner") {
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: restaurantId },
-      select: { ownerId: true, owner: { select: { subscription: true } } },
-    });
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { ownerId: true, owner: { select: { subscription: true } } },
+  });
 
-    if (!restaurant || restaurant.ownerId !== token.id) {
-      return { ok: false, status: 401, message: "Unauthorized" };
-    }
+  if (token.id && restaurant?.ownerId === token.id) {
     if (!["Professional", "Business"].includes(restaurant.owner.subscription)) {
       return { ok: false, status: 403, message: "Events sind ein Premium-Feature" };
     }
 
-    return { ok: true, token, subscription: restaurant.owner.subscription };
+    return { ok: true, token, subscription: restaurant.owner.subscription, has: () => true };
   }
 
-  // Nicht-Owner: nur Staff mit Manager-Rolle (getStaffAccess prüft bereits
+  // Nicht Owner dieses Restaurants: nur Staff mit passendem Recht (getStaffAccess prüft bereits
   // Restaurant-Zugehörigkeit, Owner-Abo "Professional" und approved-Flag)
   const access = await getStaffAccess(req, restaurantId);
-  if (!can(access, "calendar")) {
+  if (!can(access, ...permissions)) {
     return { ok: false, status: 401, message: "Unauthorized" };
   }
 
-  return { ok: true, token, subscription: "Professional" };
+  return { ok: true, token, subscription: "Professional", has: (permission) => can(access, permission) };
 }

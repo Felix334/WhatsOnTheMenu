@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getStaffAccess } from "@/lib/staffAuth";
+import { getStaffAccess, can } from "@/lib/staffAuth";
 
 export async function GET(req, { params }) {
   try {
     const { restaurantID } = await params;
 
-    // Wie beim Erstellen: jede Rolle außer "User" (Owner/Staff des Professional-
-    // Restaurants) darf die Bestellungen sehen.
     const access = await getStaffAccess(req, restaurantID);
-    if (!access) {
+    if (!can(access, "readOrder")) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 

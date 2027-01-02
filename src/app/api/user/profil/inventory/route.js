@@ -10,7 +10,7 @@ export async function GET(req) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "readInventory");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }
@@ -20,6 +20,11 @@ export async function GET(req) {
       orderBy: { name: "asc" },
       include: { supplier: { select: { id: true, name: true } } },
     });
+
+    // Lieferantennamen nur mit eigenem Recht ausliefern
+    if (!access.has("readSupplier")) {
+      return NextResponse.json({ items: items.map((item) => ({ ...item, supplier: null })) });
+    }
 
     return NextResponse.json({ items });
   } catch (error) {
@@ -36,7 +41,7 @@ export async function POST(req) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "createInventoryItem");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }
@@ -70,7 +75,7 @@ export async function POST(req) {
       include: { supplier: { select: { id: true, name: true } } },
     });
 
-    return NextResponse.json({ item });
+    return NextResponse.json({ item: access.has("readSupplier") ? item : { ...item, supplier: null } });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });

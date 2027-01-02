@@ -12,7 +12,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "editSupplier");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }
@@ -62,7 +62,7 @@ export async function DELETE(req, { params }) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "deleteSupplier");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }

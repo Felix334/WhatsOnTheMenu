@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
+import { locationUpdateSchema } from "@/lib/schemas/restaurant";
 
 export async function GET(req) {
   try {
@@ -71,7 +72,13 @@ export async function POST(req) {
       );
 
       const locationOps = (locations ?? []).map((location) => {
-        const { id, ...rest } = location;
+        // Strikte Whitelist: verhindert, dass über verschachtelte Relationen
+        // (location -> restaurant -> owner -> role) fremde Felder in die DB
+        // geschrieben werden — sonst könnte ein Owner sich selbst zum Admin
+        // machen. locationUpdateSchema entfernt alle unbekannten Schlüssel.
+        const parsed = locationUpdateSchema.safeParse(location ?? {});
+        if (!parsed.success) throw new Error("INVALID_LOCATION");
+        const { id, ...rest } = parsed.data;
         const locationData = Object.fromEntries(
           Object.entries(rest).filter(([, v]) => v !== undefined)
         );
@@ -105,6 +112,8 @@ export async function POST(req) {
       return NextResponse.json({ message: "Restaurant not found" }, { status: 404 });
     if (error.message === "UNAUTHORIZED")
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    if (error.message === "INVALID_LOCATION")
+      return NextResponse.json({ message: "Ungültige Standortdaten" }, { status: 400 });
     console.error(error);
     return NextResponse.json({ message: "Failed to update restaurant" }, { status: 500 });
   }

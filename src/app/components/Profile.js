@@ -8,7 +8,7 @@ import profileImage from "./img/account_profile_user_avatar_icon_219236.jpg";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { UserRound, LayoutDashboard, Settings, Store, LogOut } from "lucide-react";
+import { UserRound, LayoutDashboard, Settings, Store, LogOut, Users } from "lucide-react";
 import de from "@/i18n/de";
 import { localizedPath } from "@/i18n/config";
 
@@ -25,7 +25,7 @@ const Profile = ({ t = de.profileMenu, locale = "de" }) => {
   const { data: session } = useSession();
 
   const role = session?.user?.role;
-  const staffMembershipsRole = session?.user?.staffMemberships?.[0]?.role;
+  const hasMembership = (session?.user?.staffMemberships?.length ?? 0) > 0;
   const googleImg = session?.user?.image;
   const initials = (session?.user?.name ?? "U")
     .split(" ")
@@ -51,7 +51,7 @@ const Profile = ({ t = de.profileMenu, locale = "de" }) => {
 
   const roleBadge = ROLE_BADGES[role] && { label: t.roles[role], className: ROLE_BADGES[role] };
   const isTeamMember = role === "Owner" || role === "Admin" || role === "Staff";
-  const isStaffish = role === "Owner" || role === "Staff" || ["manager", "waiter", "kitchen"].includes(staffMembershipsRole);
+  const isStaffish = role === "Owner" || role === "Staff" || hasMembership;
 
   return (
     <DropdownMenu>
@@ -115,6 +115,15 @@ const Profile = ({ t = de.profileMenu, locale = "de" }) => {
           {isStaffish && (
             <DropdownMenuItem asChild>
               <Link href={`/staff?${queryString}`} prefetch={false}>
+                <Users className="size-4" />
+                {t.staffArea}
+              </Link>
+            </DropdownMenuItem>
+          )}
+
+          {role === "Owner" && (
+            <DropdownMenuItem asChild>
+              <Link href={`/settings?${queryString}`} prefetch={false}>
                 <Settings className="size-4" />
                 {t.settings}
               </Link>

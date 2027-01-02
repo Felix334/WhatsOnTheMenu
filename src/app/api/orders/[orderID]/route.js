@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getStaffAccess } from "@/lib/staffAuth";
+import { getStaffAccess, can } from "@/lib/staffAuth";
 
 export async function GET(req, { params }) {
   try {
@@ -23,11 +23,10 @@ export async function GET(req, { params }) {
       return NextResponse.json({ message: "Nicht gefunden" }, { status: 404 });
     }
 
-    // Zugriff wie beim Erstellen/Listen: jede Rolle außer "User" (Owner oder
-    // freigeschalteter Staff des Restaurants). getStaffAccess prüft die Mitgliedschaft
+    // Wer Bestellungen sehen oder aufnehmen darf (nach dem Aufnehmen wird der Status angezeigt). getStaffAccess prüft die Mitgliedschaft
     // UND das Professional-Abo des Owners frisch gegen die DB (kein veralteter JWT).
     const access = await getStaffAccess(req, order.restaurantId);
-    if (!access) {
+    if (!can(access, "readOrder", "createOrder")) {
       return NextResponse.json({ message: "Nicht autorisiert" }, { status: 401 });
     }
 

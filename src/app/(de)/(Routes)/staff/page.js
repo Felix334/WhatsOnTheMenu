@@ -5,12 +5,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { useUiLanguage } from "@/app/components/useUiLanguage";
 import UiLanguageSwitcher from "@/app/components/UiLanguageSwitcher";
+import { useStaffAccess } from "@/app/components/useStaffAccess";
 
-const ROLE_COLORS = {
-  manager: "bg-purple-100 text-purple-800 border-purple-200",
-  waiter: "bg-blue-100 text-blue-800 border-blue-200",
-  kitchen: "bg-orange-100 text-orange-800 border-orange-200",
-};
+// Kachel erscheint, sobald eines der Rechte vorliegt; die Seite selbst zeigt nur Erlaubtes.
+const AREAS = [
+  { key: "orders", path: "/staff/orders", icon: "🍽️", color: "bg-gray-900 hover:bg-gray-700", permission: "readOrder" },
+  { key: "availability", path: "/staff/availability", icon: "🧑‍🍳", color: "bg-orange-600 hover:bg-orange-700", permission: "editAvailability" },
+  { key: "calendar", path: "/staff/calendar", icon: "📅", color: "bg-purple-600 hover:bg-purple-700", permission: "readCalendar" },
+  { key: "inventory", path: "/staff/inventory", icon: "📦", color: "bg-teal-700 hover:bg-teal-800", permission: ["readInventory", "readSupplier"] },
+];
 
 function StaffDashboardContent() {
   const { data: session, status } = useSession();
@@ -18,6 +21,7 @@ function StaffDashboardContent() {
   const tc = t.staff.common;
   const td = t.staff.dashboard;
   const roleLabels = t.staff.roles;
+  const { restaurants, loading, error } = useStaffAccess();
 
   if (status === "loading") {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.loading}</div>;
@@ -34,18 +38,24 @@ function StaffDashboardContent() {
     );
   }
 
-  const memberships = session.user?.staffMemberships ?? [];
-  const isOwner = session.user.role === "Owner";
-  const restaurantId = session.user.restaurantId;
-  const userID = session.user.id
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.loading}</div>;
+  }
 
-  if (!isOwner && memberships.length === 0) {
+  if (error) {
+    return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.loadError}</div>;
+  }
+
+  const userID = session.user.id;
+  const isOwner = session.user.role === "Owner";
+
+  if (restaurants.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
         <div className="text-center space-y-3 max-w-sm">
           <p className="text-4xl">👋</p>
-          <p className="font-semibold text-gray-800 text-lg">{td.noRestaurantAssigned}</p>
-          <p className="text-sm text-gray-500">{td.noRestaurantAssignedHint}</p>
+          <p className="font-semibold text-gray-800 text-lg">{isOwner ? tc.proRequired : td.noRestaurantAssigned}</p>
+          {!isOwner && <p className="text-sm text-gray-500">{td.noRestaurantAssignedHint}</p>}
         </div>
       </div>
     );
@@ -63,55 +73,33 @@ function StaffDashboardContent() {
         </div>
 
         <div className="space-y-3">
-          {/* Owner-Karte */}
-          {isOwner && restaurantId && (
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold px-3 py-1 rounded-full border bg-green-100 text-green-800 border-green-200">{roleLabels.owner}</span>
-              </div>
-              <div className="space-y-2">
-                <Link href={{ pathname: "/staff/orders", query: { restaurantID: restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-gray-900 hover:bg-gray-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                  <span className="text-xl">🍽️</span>
-                  <span>{td.orders}</span>
-                </Link>
-                <Link href={{ pathname: "/staff/availability", query: { restaurantID: restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                  <span className="text-xl">🧑‍🍳</span>
-                  <span>{td.availability}</span>
-                </Link>
-                <Link href={{ pathname: "/staff/calendar", query: { restaurantID: restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                  <span className="text-xl">📅</span>
-                  <span>{td.calendar}</span>
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* Staff-Karten */}
-          {memberships.map((m) => (
-            <div key={m.restaurantId} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className={`text-sm font-semibold px-3 py-1 rounded-full border ${ROLE_COLORS[m.role] ?? ""}`}>{roleLabels[m.role] ?? m.role}</span>
-              </div>
-              <div className="space-y-2">
-                <Link href={{ pathname: "/staff/orders", query: { restaurantID: m.restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-gray-900 hover:bg-gray-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                  <span className="text-xl">🍽️</span>
-                  <span>{td.orders}</span>
-                </Link>
-                {(m.role === "kitchen" || m.role === "manager") && (
-                  <Link href={{ pathname: "/staff/availability", query: { restaurantID: m.restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                    <span className="text-xl">🧑‍🍳</span>
-                    <span>{td.availability}</span>
-                  </Link>
+          {restaurants.map((r) => {
+            const labels = r.role === "owner" ? [roleLabels.owner] : [...(r.role ? [roleLabels[r.role]] : []), ...r.roleNames];
+            const areas = AREAS.filter((area) => [area.permission].flat().some((p) => r.permissions.includes(p)));
+            return (
+              <div key={r.restaurantId} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+                <p className="font-semibold text-gray-900">{r.restaurantName}</p>
+                {labels.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {labels.map((label, i) => (
+                      <span key={i} className="text-sm font-semibold px-3 py-1 rounded-full border bg-green-100 text-green-800 border-green-200">
+                        {label}
+                      </span>
+                    ))}
+                  </div>
                 )}
-                {m.role === "manager" && (
-                  <Link href={{ pathname: "/staff/calendar", query: { restaurantID: m.restaurantId, userID: userID } }} className="flex items-center gap-3 w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl px-4 py-3 transition-colors">
-                    <span className="text-xl">📅</span>
-                    <span>{td.calendar}</span>
-                  </Link>
-                )}
+                <div className="space-y-2">
+                  {areas.map((area) => (
+                    <Link key={area.key} href={{ pathname: area.path, query: { restaurantID: r.restaurantId, userID } }} className={`flex items-center gap-3 w-full text-white font-semibold rounded-xl px-4 py-3 transition-colors ${area.color}`}>
+                      <span className="text-xl">{area.icon}</span>
+                      <span>{td[area.key]}</span>
+                    </Link>
+                  ))}
+                  {areas.length === 0 && <p className="text-sm text-gray-500">{td.noPermissions}</p>}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

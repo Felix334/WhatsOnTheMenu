@@ -12,8 +12,6 @@ const HERO_PRESET_HEX = new Set([
   "#a855f7", "#6366f1", "#60a5fa", "#22d3ee", "#34d399", "#86efac", "#fde68a",
 ]);
 
-// Eigene Farben landen als inline background im Gast-HTML — nur echte Hex-Werte
-// zulassen, sonst ließe sich z. B. "#fff url(https://…)" einschleusen.
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function isFreeHeroColor(value) {

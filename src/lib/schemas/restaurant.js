@@ -18,6 +18,28 @@ export const SUPPORTED_COUNTRIES = [
 
 export const countrySchema = z.enum(SUPPORTED_COUNTRIES);
 
+// Whitelist für eine Location in /api/user/profil/updateRestaurant.
+//
+// WICHTIG (Sicherheit): Die Route hat die Location-Felder früher ungefiltert an
+// prisma.location.update({ data }) durchgereicht. Prisma folgt in `data` auch
+// Relationen — ein Angreifer (eingeloggter Owner) konnte darüber
+//   location -> restaurant -> owner (eigener User) -> role = "Admin"
+// schreiben und sich selbst zum Plattform-Admin machen (Privilege Escalation,
+// OWASP A01). Deshalb hier eine strikte Whitelist: nur diese Felder dürfen in
+// die DB, alle unbekannten Schlüssel (insb. `restaurant`/`owner`/`role`) werden
+// von Zod entfernt. Alle Felder optional, weil der Editor nur geänderte Felder
+// schickt. `id` entscheidet in der Route über update vs. create.
+export const locationUpdateSchema = z
+  .object({
+    id: z.string().max(64).optional(),
+    street: z.coerce.string().max(120).optional(),
+    houseNumber: z.coerce.string().max(10).optional(),
+    city: z.coerce.string().max(120).optional(),
+    postalCode: z.coerce.string().max(12).optional(),
+    country: z.coerce.string().max(60).optional(),
+  })
+  .strip();
+
 // Gemeinsames Validierungsschema für die Restaurant-Registrierung.
 // Wird sowohl client- als auch serverseitig genutzt, damit die Regeln
 // nicht auseinanderlaufen und die Eingaben umgehungssicher geprüft werden.

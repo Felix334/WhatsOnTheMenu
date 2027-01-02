@@ -15,10 +15,6 @@ model User {
   password             String?
   role                 Role              @default(User)
   subscription         Subscription      @default(NoSubscription)
-  // Oberflaechensprache dieses Nutzers (ISO 639-1, siehe src/i18n/config.js).
-  // Bewusst String statt Enum: eine neue Sprache soll keine Migration kosten.
-  // Gilt nur fuer eingeloggte Bereiche (Profil, staff) — die oeffentlichen
-  // Seiten steuern die Sprache ueber die URL, weil Google die braucht.
   language             String            @default("de")
   companyId            String?
   createdAt            DateTime          @default(now())
@@ -42,6 +38,88 @@ model User {
   favoriteRestaurants  SaveFavorites[]
 
   @@index([companyId])
+}
+
+/// Vom Owner angelegte Rolle mit frei gewählten Rechten. Regeln und
+/// Bezeichnungen: src/lib/schemas/staffRole.js, Auswertung: src/lib/staffAuth.js
+model RestaurantRole {
+  id           String                @id @default(cuid())
+  name         String
+  permissions  Permission[]
+  restaurantId String
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  restaurant   Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  assignments  StaffRoleAssignment[]
+
+  @@unique([restaurantId, name])
+}
+
+/// Zuweisung einer Rolle an einen Mitarbeiter, dauerhaft oder befristet.
+model StaffRoleAssignment {
+  id        String          @id @default(cuid())
+  staffId   String
+  roleId    String
+  /// null = dauerhaft; abgelaufene Zuweisungen zählen nicht mehr
+  expiresAt DateTime?
+  createdAt DateTime        @default(now())
+  staff     RestaurantStaff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  role      RestaurantRole  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, roleId])
+  @@index([roleId])
+}
+
+enum Permission {
+  readOrder
+  createOrder
+  confirmOrder
+  completeOrder
+
+  editAvailability
+
+  readCalendar
+  createEvent
+  editEvent
+  deleteEvent
+
+  readInventory
+  createInventoryItem
+  editInventoryItem
+  editStock
+  deleteInventoryItem
+
+  readSupplier
+  createSupplier
+  editSupplier
+  deleteSupplier
+
+  createDish
+  editDish
+  editPrice
+  editAllergens
+  deleteDish
+  createCategory
+  editCategory
+  deleteCategory
+  sortMenu
+
+  editStyle
+  applyTheme
+  editBackgroundImage
+
+  editRestaurantName
+  editRestaurantDescription
+  editRestaurantContact
+  editRestaurantAddress
+  editOpeningHours
+
+  createQrCode
+  printMenu
+
+  readStaff
+  inviteStaff
+  removeStaff
 }
 
 model SaveFavorites {
@@ -109,6 +187,7 @@ model Restaurant {
   menu           Menu[]
   orders         Order[]
   staff          RestaurantStaff[]
+  roles          RestaurantRole[]
   owner          User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   inventoryItems InventoryItem[]
   suppliers      Supplier[]
@@ -538,15 +617,17 @@ enum StaffRole {
 }
 
 model RestaurantStaff {
-  id           String     @id @default(cuid())
-  email        String
-  userId       String?
-  restaurantId String
-  role         StaffRole
-  approved     Boolean    @default(false)
-  createdAt    DateTime   @default(now())
-  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  id              String                @id @default(cuid())
+  email           String
+  userId          String?
+  restaurantId    String
+  /// Alte feste Rolle; null, sobald der Owner eigene Rollen zuweist
+  role            StaffRole?
+  approved        Boolean               @default(false)
+  createdAt       DateTime              @default(now())
+  user            User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  restaurant      Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  roleAssignments StaffRoleAssignment[]
 
   @@unique([email, restaurantId])
   @@index([restaurantId])

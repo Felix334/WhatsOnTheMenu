@@ -63,6 +63,16 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user, trigger, isNewUser }) {
       if (user) {
         token.id = user.id;
+
+        // Offene Personal-Einladungen mit dem Konto verknuepfen. Bewusst hier und
+        // nicht im signIn-Callback: der laeuft bei neuen Konten, bevor der User in
+        // der DB steht (user.id ist dort die Provider-ID) → Foreign-Key-Fehler.
+        if (user.email) {
+          await prisma.restaurantStaff.updateMany({
+            where: { email: user.email, userId: null },
+            data: { userId: user.id },
+          });
+        }
       }
       // Neues Konto: Sprache der Seite uebernehmen, auf der die Anmeldung
       // gestartet wurde (Cookie aus Anmelden.js), statt pauschal des DB-Defaults
@@ -81,7 +91,7 @@ export const authOptions: NextAuthOptions = {
       if (user || trigger === 'update') {
         const userId = (user?.id ?? token.id) as string;
 
-        const [freshUser, memberships] = await Promise.all([
+        const [freshUser, approvedMemberships] = await Promise.all([
           prisma.user.findUnique({
             where: { id: userId },
             select: { role: true, subscription: true, subscriptionStatus: true, stripeSubscriptionId: true, language: true },
@@ -91,6 +101,20 @@ export const authOptions: NextAuthOptions = {
             select: { restaurantId: true, role: true },
           }),
         ]);
+
+        let memberships = approvedMemberships;
+
+        // Abgleich beim Login: Massgeblich ist allein User.role. Angenommene
+        // Personal-Eintraege eines einfachen "User" sind Karteileichen (z. B. nach
+        // Loeschungen von Hand in der DB) und werden entfernt. Offene Einladungen
+        // (approved: false) bleiben, sonst koennte niemand mehr eingeladen werden.
+        // Owner/Admin bleiben unberuehrt, sie duerfen nebenbei als Personal arbeiten.
+        if (user && freshUser?.role === 'User' && memberships.length > 0) {
+          await prisma.restaurantStaff.deleteMany({
+            where: { userId, approved: true, user: { role: 'User' } },
+          });
+          memberships = [];
+        }
 
         if (freshUser) {
           token.role = freshUser.role;
@@ -179,16 +203,6 @@ export const authOptions: NextAuthOptions = {
         session.user.language = (token.language as string) ?? 'de';
       }
       return session;
-    },
-
-    async signIn({ user }) {
-      if (user?.email) {
-        await prisma.restaurantStaff.updateMany({
-          where: { email: user.email, userId: null },
-          data: { userId: user.id },
-        });
-      }
-      return true;
     },
   },
 

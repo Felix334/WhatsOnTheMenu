@@ -59,6 +59,7 @@ const dashboard = {
     title: "Speisekarte bearbeiten",
     print: "Drucken",
     orders: "Bestellungen",
+    settings: "Einstellungen",
     guestView: "User-Ansicht",
     add: "Hinzufügen",
     quickAdd: "Schnellerfassung",

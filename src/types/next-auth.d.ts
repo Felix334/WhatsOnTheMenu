@@ -7,7 +7,7 @@ declare module "next-auth" {
       role: string;
       subscription: 'NoSubscription' | 'FreeTier' | 'Professional' | 'Business';
       subscriptionStatus?: string;
-      staffMemberships: { restaurantId: string; role: string }[];
+      staffMemberships: { restaurantId: string; role: string | null }[];
       restaurantId?: string;
       /** Oberflaechensprache der eingeloggten Bereiche (ISO 639-1), Default "de". */
       language: string;
@@ -23,7 +23,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
-    staffMemberships?: { restaurantId: string; role: string }[];
+    staffMemberships?: { restaurantId: string; role: string | null }[];
     restaurantId?: string;
     subscriptionStatus?: string;
     language?: string;

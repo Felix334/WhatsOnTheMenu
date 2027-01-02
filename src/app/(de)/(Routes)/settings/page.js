@@ -6,183 +6,10 @@ import { TIER_LABELS } from "@/lib/tierLabels";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-
-// ─── Konstanten ───────────────────────────────────────────────────────────────
-const ROLE_LABELS = { manager: "Manager", waiter: "Kellner", kitchen: "Küchenleitung" };
-const ROLE_COLORS = {
-  manager: "bg-purple-100 text-purple-800 border-purple-200",
-  waiter:  "bg-blue-100 text-blue-800 border-blue-200",
-  kitchen: "bg-orange-100 text-orange-800 border-orange-200",
-};
-
-// ─── Mitarbeiter-Karte ────────────────────────────────────────────────────────
-function StaffCard({ entry, onRemove }) {
-  return (
-    <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${entry.approved ? "bg-white" : "bg-amber-50 border-amber-200"}`}>
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium text-gray-900">{entry.user?.name ?? "—"}</p>
-        <p className="text-xs text-gray-500">{entry.email}</p>
-        <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full border ${ROLE_COLORS[entry.role]}`}>
-          {ROLE_LABELS[entry.role]}
-        </span>
-      </div>
-      <div className="flex gap-2 shrink-0">
-        {/* Die Zustimmung trifft der eingeladene Mitarbeiter selbst – der Owner kann nicht mehr im Namen des Users genehmigen. */}
-        {!entry.approved && (
-          <span className="text-xs text-amber-600 font-medium self-center">Wartet auf Zustimmung</span>
-        )}
-        <Button size="sm" variant="outline" onClick={() => onRemove(entry.id)}>
-          Entfernen
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Mitarbeiter-Verwaltung ───────────────────────────────────────────────────
-function StaffSection() {
-  const { data: session } = useSession();
-  const [staff, setStaff] = useState([]);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState("waiter");
-  const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/restaurant/staff")
-      .then((r) => r.json())
-      .then((d) => setStaff(d.staff ?? []))
-      .finally(() => setFetching(false));
-  }, []);
-
-  const handleAdd = async () => {
-    if (!email.trim()) return;
-    setLoading(true);
-    const res = await fetch("/api/restaurant/staff", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim(), role }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setStaff((prev) => [data.staff, ...prev]);
-      setEmail("");
-      toast.success("Mitarbeiter hinzugefügt");
-    } else {
-      toast.error(data.message ?? "Fehler beim Hinzufügen");
-    }
-    setLoading(false);
-  };
-
-  const handleRemove = async (id) => {
-    const res = await fetch(`/api/restaurant/staff/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setStaff((prev) => prev.filter((s) => s.id !== id));
-      toast.success("Mitarbeiter entfernt");
-    } else {
-      toast.error("Fehler beim Entfernen");
-    }
-  };
-
-  const pending  = staff.filter((s) => !s.approved);
-  const approved = staff.filter((s) => s.approved);
-
-  // Nur Anzeige — die verbindliche Prüfung steht in POST /api/restaurant/staff.
-  if (session?.user?.subscription !== "Professional") {
-    return (
-      <Card>
-        <CardHeader>
-          <h2 className="text-base font-semibold">Mitarbeiter</h2>
-          <p className="text-sm text-gray-500">
-            Die Personalverwaltung mit Rollen gibt es im {TIER_LABELS.Professional}-Tarif.{" "}
-            <Link href="/de/pricing" className="underline font-medium">
-              Tarife ansehen
-            </Link>
-          </p>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* Neuen Mitarbeiter hinzufügen */}
-      <Card>
-        <CardHeader>
-          <h2 className="text-base font-semibold">Mitarbeiter hinzufügen</h2>
-          <p className="text-sm text-gray-500">
-            Der Mitarbeiter registriert sich mit dieser E-Mail-Adresse und muss die Einladung anschließend selbst bestätigen. Erst danach ist der Zugang aktiv.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div>
-            <Label>E-Mail-Adresse</Label>
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-              placeholder="mitarbeiter@beispiel.de"
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <Label>Rolle</Label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="waiter">Kellner — Bestellungen sehen & abhaken</option>
-              <option value="kitchen">Küchenleitung — Verfügbarkeit verwalten</option>
-              <option value="manager">Manager — Vollzugriff auf Betrieb</option>
-            </select>
-          </div>
-          <Button onClick={handleAdd} disabled={loading || !email.trim()}>
-            {loading ? "Wird hinzugefügt…" : "Hinzufügen"}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Ausstehende Genehmigungen */}
-      {fetching ? (
-        <p className="text-sm text-gray-400">Lädt…</p>
-      ) : (
-        <>
-          {pending.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-amber-700 uppercase tracking-wide">
-                Ausstehend ({pending.length})
-              </h3>
-              {pending.map((s) => (
-                <StaffCard key={s.id} entry={s} onRemove={handleRemove} />
-              ))}
-            </div>
-          )}
-
-          {approved.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-                Aktiv ({approved.length})
-              </h3>
-              {approved.map((s) => (
-                <StaffCard key={s.id} entry={s} onRemove={handleRemove} />
-              ))}
-            </div>
-          )}
-
-          {staff.length === 0 && (
-            <p className="text-sm text-gray-400 text-center py-8">Noch keine Mitarbeiter hinzugefügt.</p>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
+import { DynamicLink } from "@/app/components/DynamicLink";
+import { StaffSection } from "./components/StaffSection";
 
 // ─── Abonnement-Verwaltung ────────────────────────────────────────────────────
 const TIER_COLORS = {
@@ -192,18 +19,19 @@ const TIER_COLORS = {
   Individuell: "bg-orange-100 text-orange-800",
 };
 
-function SubscriptionSection() {
-  const [sub, setSub] = useState(null);
-  const [loading, setLoading] = useState(true);
+function TierBadge({ tier }) {
+  return (
+    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${TIER_COLORS[tier] ?? "bg-gray-100 text-gray-700"}`}>
+      {TIER_LABELS[tier] ?? "Kein Tarif"}
+    </span>
+  );
+}
+
+function SubscriptionSection({ plan, setPlan, loading }) {
+  const sub = plan?.subscription;
+  const setSub = (update) => setPlan((prev) => ({ ...prev, subscription: update(prev.subscription) }));
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [working, setWorking] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/payment/subscription")
-      .then((r) => r.json())
-      .then((d) => setSub(d.subscription))
-      .finally(() => setLoading(false));
-  }, []);
 
   const handleCancel = async () => {
     setWorking(true);
@@ -232,19 +60,42 @@ function SubscriptionSection() {
 
   const openPortal = async () => {
     setWorking(true);
-    const res = await fetch("/api/payment/portal", { method: "POST" });
-    const data = await res.json();
+    const data = await fetch("/api/payment/portal", { method: "POST" })
+      .then((res) => res.json())
+      .catch(() => ({}));
     if (data.url) window.location.href = data.url;
     else { toast.error("Portal konnte nicht geöffnet werden"); setWorking(false); }
   };
 
   if (loading) return <p className="text-sm text-gray-400">Lädt…</p>;
 
-  if (!sub) {
+  // Nicht als "kein Abo" anzeigen — sonst bucht ein zahlender Kunde noch einmal.
+  if (!plan || plan.stripeError) {
     return (
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-gray-500 mb-4">Du hast noch kein aktives Abonnement.</p>
+          {plan && <div className="mb-4"><TierBadge tier={plan.tier} /></div>}
+          <p className="text-sm text-gray-500 mb-4">Deine Abo-Daten konnten gerade nicht geladen werden. An deinem Abo ändert das nichts.</p>
+          <Button variant="outline" onClick={() => window.location.reload()}>Erneut versuchen</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!sub) {
+    const isPaid = plan.tier === "Professional" || plan.tier === "Business";
+    return (
+      <Card>
+        <CardHeader>
+          <h2 className="text-base font-semibold">Aktueller Tarif</h2>
+        </CardHeader>
+        <CardContent>
+          <div className="mb-4"><TierBadge tier={plan.tier} /></div>
+          <p className="text-sm text-gray-500 mb-4">
+            {isPaid
+              ? "Dieser Tarif ist freigeschaltet, aber mit keinem laufenden Stripe-Abo verknüpft. Es gibt hier deshalb nichts zu kündigen oder zu verlängern."
+              : "Du hast kein kostenpflichtiges Abonnement."}
+          </p>
           <Button asChild><Link href="/de/pricing">Tarife ansehen</Link></Button>
         </CardContent>
       </Card>
@@ -253,8 +104,9 @@ function SubscriptionSection() {
 
   const periodEnd = sub.currentPeriodEnd
     ? new Date(sub.currentPeriodEnd * 1000).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })
-    : null;
+    : "Ende des Abrechnungszeitraums";
 
+  const paymentOpen = ["past_due", "unpaid", "incomplete"].includes(sub.status);
   const isCanceling = sub.cancelAtPeriodEnd;
 
   return (
@@ -264,24 +116,26 @@ function SubscriptionSection() {
           <h2 className="text-base font-semibold">Aktuelles Abonnement</h2>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-3">
-            <span className={`px-3 py-1 rounded-full text-sm font-semibold ${TIER_COLORS[sub.tier] ?? "bg-gray-100 text-gray-700"}`}>
-              {TIER_LABELS[sub.tier] ?? sub.tier}
-            </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <TierBadge tier={plan.tier} />
             {isCanceling ? (
               <span className="px-3 py-1 rounded-full text-sm font-medium bg-red-50 text-red-700 border border-red-200">
-                Läuft aus am {periodEnd}
+                Läuft aus: {periodEnd}
+              </span>
+            ) : paymentOpen ? (
+              <span className="px-3 py-1 rounded-full text-sm font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                Zahlung offen
               </span>
             ) : (
               <span className="px-3 py-1 rounded-full text-sm font-medium bg-green-50 text-green-700 border border-green-200">
-                Aktiv · Verlängert am {periodEnd}
+                Aktiv · Verlängerung: {periodEnd}
               </span>
             )}
           </div>
 
           {isCanceling && (
             <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-              Du behältst bis zum <strong>{periodEnd}</strong> vollen Zugang. Danach wird dein Konto auf FreeTier zurückgesetzt.
+              Du behältst bis zum <strong>{periodEnd}</strong> vollen Zugang. Danach wird dein Konto auf {TIER_LABELS.FreeTier} zurückgesetzt.
             </div>
           )}
 
@@ -307,7 +161,7 @@ function SubscriptionSection() {
           <DialogHeader>
             <DialogTitle>Abonnement kündigen?</DialogTitle>
             <DialogDescription>
-              Du behältst deinen Zugang bis zum <strong>{periodEnd}</strong>. Danach wird dein Konto auf FreeTier zurückgesetzt. Du kannst die Kündigung jederzeit rückgängig machen.
+              Du behältst deinen Zugang bis zum <strong>{periodEnd}</strong>. Danach wird dein Konto auf {TIER_LABELS.FreeTier} zurückgesetzt. Du kannst die Kündigung jederzeit rückgängig machen.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -332,28 +186,54 @@ const SECTIONS = [
 export default function SettingsPage() {
   const { data: session, status } = useSession();
   const [activeSection, setActiveSection] = useState("staff");
+  const [plan, setPlan] = useState(null);
+  const [planLoading, setPlanLoading] = useState(true);
+  const isOwner = session?.user?.role === "Owner";
+
+  useEffect(() => {
+    if (!isOwner) return;
+    fetch("/api/payment/subscription")
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then(setPlan)
+      .catch(() => setPlan(null))
+      .finally(() => setPlanLoading(false));
+  }, [isOwner]);
 
   if (status === "loading") {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Laden…</div>;
   }
 
-  if (!session || session.user?.role !== "Owner") {
+  if (!isOwner) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Kein Zugriff</div>;
   }
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-8">Einstellungen</h1>
+        <DynamicLink href="/dashboard" className="inline-block mb-4 text-sm text-gray-500 hover:text-gray-900">
+          ← Zurück zum Dashboard
+        </DynamicLink>
+        <div className="flex flex-wrap items-center gap-3 mb-6 md:mb-8">
+          <h1 className="text-2xl font-bold text-gray-900">Einstellungen</h1>
+          {plan && (
+            <button type="button" onClick={() => setActiveSection("subscription")} title="Abonnement ansehen">
+              <TierBadge tier={plan.tier} />
+            </button>
+          )}
+        </div>
 
-        <div className="flex gap-8">
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8">
           {/* Sidebar */}
-          <nav className="w-48 shrink-0 space-y-1">
+          <nav className="flex gap-2 md:block md:w-48 shrink-0 md:space-y-1">
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setActiveSection(s.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-left transition-colors ${
+                aria-current={activeSection === s.id ? "page" : undefined}
+                className={`flex-1 md:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-left transition-colors ${
                   activeSection === s.id
                     ? "bg-white shadow-sm text-gray-900"
                     : "text-gray-600 hover:bg-white hover:text-gray-900"
@@ -368,7 +248,7 @@ export default function SettingsPage() {
           {/* Inhalt */}
           <div className="flex-1 min-w-0">
             {activeSection === "staff" && <StaffSection />}
-            {activeSection === "subscription" && <SubscriptionSection />}
+            {activeSection === "subscription" && <SubscriptionSection plan={plan} setPlan={setPlan} loading={planLoading} />}
           </div>
         </div>
       </div>

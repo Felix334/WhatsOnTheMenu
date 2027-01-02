@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getStaffAccess } from "@/lib/staffAuth";
+import { getStaffAccess, can } from "@/lib/staffAuth";
 
 export async function POST(req) {
   try {
     const { restaurantId, tableNumber, items, note } = await req.json();
 
-    // Jede Rolle außer einem einfachen "User" darf Bestellungen aufnehmen: getStaffAccess
-    // liefert nur für den Owner oder freigeschaltete Staff eines Professional-Restaurants
-    // ein Ergebnis. Die feingranulare "orders"-Berechtigung wird hier bewusst nicht geprüft.
+    // Owner oder freigeschaltetes Personal eines Professional-Restaurants mit dem
+    // Recht, Bestellungen aufzunehmen.
     const access = await getStaffAccess(req, restaurantId);
-    if (!access) {
+    if (!can(access, "createOrder")) {
       return NextResponse.json({ message: "Nicht autorisiert" }, { status: 401 });
     }
 

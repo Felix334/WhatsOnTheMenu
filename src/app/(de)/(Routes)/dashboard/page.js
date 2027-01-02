@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { DynamicLink } from "@/app/components/DynamicLink";
+import { DynamicLink, DynamicLinkButton } from "@/app/components/DynamicLink";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 import { toast } from "sonner";
 import { FaPen, FaTrash } from "react-icons/fa";
-import { ArrowLeft, CalendarDays, ClipboardList, ClipboardPaste, Eye, Globe, Package, Percent, Plus, Printer, Save, Search, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, ClipboardList, ClipboardPaste, Eye, Globe, Package, Percent, Plus, Printer, Save, Search, Settings, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -942,6 +942,10 @@ export default function PageBuilder() {
                 <span className="hidden sm:inline">{tp.orders}</span>
               </Link>
             </Button>
+            <DynamicLinkButton href="/settings" variant="outline" size="sm">
+              <Settings className="size-4" />
+              <span className="sr-only sm:not-sr-only">{tp.settings}</span>
+            </DynamicLinkButton>
             {isPaidTier && restaurantSubdomain ? (
               // Mit eigener Subdomain: Speisekarte so zeigen, wie Gäste sie aufrufen (neuer Tab, Profil bleibt offen)
               <Button asChild size="sm">

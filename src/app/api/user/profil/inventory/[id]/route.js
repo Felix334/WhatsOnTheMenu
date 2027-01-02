@@ -12,9 +12,32 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "editInventoryItem", "editStock");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
+    }
+
+    // Nur "Bestand anpassen": ausschließlich den Bestand schreiben, alles andere
+    // aus dem Body ignorieren — sonst wären Preise und Lieferant mit änderbar.
+    if (!access.has("editInventoryItem")) {
+      const parsedStock = inventoryItemSchema.pick({ currentStock: true }).safeParse(body);
+      if (!parsedStock.success) {
+        return NextResponse.json({ message: parsedStock.error.issues[0]?.message ?? "Ungültige Daten" }, { status: 400 });
+      }
+
+      const updated = await prisma.inventoryItem.updateMany({
+        where: { id, restaurantID: restaurantId },
+        data: { currentStock: parsedStock.data.currentStock },
+      });
+      if (updated.count === 0) {
+        return NextResponse.json({ message: "Item nicht gefunden" }, { status: 404 });
+      }
+
+      const stockItem = await prisma.inventoryItem.findUnique({
+        where: { id },
+        include: { supplier: { select: { id: true, name: true } } },
+      });
+      return NextResponse.json({ item: access.has("readSupplier") ? stockItem : { ...stockItem, supplier: null } });
     }
 
     const parsed = inventoryItemSchema.safeParse(body);
@@ -54,7 +77,7 @@ export async function PATCH(req, { params }) {
       include: { supplier: { select: { id: true, name: true } } },
     });
 
-    return NextResponse.json({ item });
+    return NextResponse.json({ item: access.has("readSupplier") ? item : { ...item, supplier: null } });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
@@ -69,7 +92,7 @@ export async function DELETE(req, { params }) {
       return NextResponse.json({ message: "restaurantId is required" }, { status: 400 });
     }
 
-    const access = await assertInventoryAccess(req, restaurantId);
+    const access = await assertInventoryAccess(req, restaurantId, "deleteInventoryItem");
     if (!access.ok) {
       return NextResponse.json({ message: access.message }, { status: access.status });
     }

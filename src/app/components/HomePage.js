@@ -104,11 +104,6 @@ const COPY = {
       details: "Alle Details zu den Tarifen",
     },
     faq: { title: "Fragen, die oft kommen", missingA: "Etwas fehlt? Schreiben Sie an" },
-    note: {
-      text: "Hinter WhatIsOnMyMenu steht kein Konzern und keine Hotline, sondern eine Person. Wenn etwas nicht funktioniert oder Ihnen eine Funktion fehlt, landet Ihre Mail direkt bei mir.",
-      signature: "Felix Mayer, Gründer",
-      more: "Mehr über das Projekt",
-    },
   },
   en: {
     nav: { steps: "How it works", pricing: "Pricing", faq: "Questions", login: "Log in" },
@@ -185,11 +180,6 @@ const COPY = {
       details: "Full plan details",
     },
     faq: { title: "Common questions", missingA: "Something missing? Write to" },
-    note: {
-      text: "There's no corporation and no hotline behind WhatIsOnMyMenu, just one person. If something doesn't work or you're missing a feature, your email comes straight to me.",
-      signature: "Felix Mayer, founder",
-      more: "More about the project",
-    },
   },
 };
 
@@ -470,19 +460,6 @@ export default function HomePage({ locale }) {
                 <p className="mt-3 max-w-2xl text-stone-700 leading-relaxed">{item.a}</p>
               </details>
             ))}
-          </div>
-        </section>
-
-        {/* Persoenliche Notiz statt CTA-Banner */}
-        <section className="border-t border-stone-300">
-          <div className="max-w-3xl mx-auto px-5 sm:px-8 py-20">
-            <p className="font-[family-name:var(--font-menu)] text-2xl sm:text-3xl leading-snug">{c.note.text}</p>
-            <p className="mt-6 text-stone-600">
-              {c.note.signature} ·{" "}
-              <a href={localizedPath("/UnserTeam", locale)} className="underline underline-offset-4">
-                {c.note.more}
-              </a>
-            </p>
           </div>
         </section>
       </main>

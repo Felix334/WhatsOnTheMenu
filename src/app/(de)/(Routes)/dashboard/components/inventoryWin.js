@@ -16,7 +16,10 @@ const EMPTY_SUPPLIER_FORM = { id: null, name: "", contactName: "", phone: "", em
 
 const formatEUR = (value, numberLocale) => Number(value ?? 0).toLocaleString(numberLocale, { style: "currency", currency: "EUR" });
 
-const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
+// permissions: Rechte des Mitarbeiters (/staff/inventory); ohne Angabe Owner mit vollem Zugriff.
+// Blendet nur aus — verbindlich prüft die API (assertInventoryAccess).
+const InventoryWin = ({ open, onOpenChange, restaurantId, permissions }) => {
+  const may = (permission) => !permissions || permissions.includes(permission);
   const { t: uiDict, locale } = useUiLanguage();
   const t = uiDict.dashboard;
   const ti = t.inventory;
@@ -26,6 +29,8 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
   const [loading, setLoading] = useState(false);
   const [itemForm, setItemForm] = useState(null);
   const [supplierForm, setSupplierForm] = useState(null);
+  // Bestehenden Artikel offen, aber nur das Recht "Bestand anpassen"
+  const stockOnly = !!itemForm?.id && !may("editInventoryItem");
 
   const isPendingId = (id) => typeof id === "string" && id.startsWith("temp-");
 
@@ -33,12 +38,12 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
     if (!restaurantId) return;
     setLoading(true);
     Promise.all([
-      fetch(`/api/user/profil/inventory?restaurantId=${restaurantId}`).then(async (r) => {
+      !may("readInventory") ? [] : fetch(`/api/user/profil/inventory?restaurantId=${restaurantId}`).then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.message || t.common.loadError);
         return data.items || [];
       }),
-      fetch(`/api/user/profil/suppliers?restaurantId=${restaurantId}`).then(async (r) => {
+      !may("readSupplier") ? [] : fetch(`/api/user/profil/suppliers?restaurantId=${restaurantId}`).then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.message || t.common.loadError);
         return data.suppliers || [];
@@ -230,21 +235,21 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
           <DialogDescription>{ti.description}</DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="stock">
+        <Tabs defaultValue={may("readInventory") ? "stock" : "suppliers"}>
           <TabsList>
-            <TabsTrigger value="stock">{ti.stock}</TabsTrigger>
-            <TabsTrigger value="shopping">{ti.shoppingList}{shoppingList.length > 0 ? ` (${shoppingList.length})` : ""}</TabsTrigger>
-            <TabsTrigger value="suppliers">{ti.suppliers}</TabsTrigger>
+            {may("readInventory") && <TabsTrigger value="stock">{ti.stock}</TabsTrigger>}
+            {may("readInventory") && <TabsTrigger value="shopping">{ti.shoppingList}{shoppingList.length > 0 ? ` (${shoppingList.length})` : ""}</TabsTrigger>}
+            {may("readSupplier") && <TabsTrigger value="suppliers">{ti.suppliers}</TabsTrigger>}
           </TabsList>
 
           {/* ── Bestand ── */}
           <TabsContent value="stock" className="space-y-3">
             {itemForm ? (
               <div className="space-y-3">
-                <Input placeholder={ti.itemNamePlaceholder} value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} />
+                <Input disabled={stockOnly} placeholder={ti.itemNamePlaceholder} value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} />
                 <div className="grid grid-cols-2 gap-2">
-                  <Input placeholder={ti.unitPlaceholder} value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} />
-                  <Select value={itemForm.supplierId || "none"} onValueChange={(v) => setItemForm({ ...itemForm, supplierId: v === "none" ? "" : v })}>
+                  <Input disabled={stockOnly} placeholder={ti.unitPlaceholder} value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} />
+                  <Select disabled={stockOnly || !may("readSupplier")} value={itemForm.supplierId || "none"} onValueChange={(v) => setItemForm({ ...itemForm, supplierId: v === "none" ? "" : v })}>
                     <SelectTrigger>
                       <SelectValue placeholder={ti.supplierOptional} />
                     </SelectTrigger>
@@ -265,11 +270,11 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-gray-400">{ti.minStock}</p>
-                    <Input type="number" step="0.01" min="0" value={itemForm.minStock} onChange={(e) => setItemForm({ ...itemForm, minStock: e.target.value })} />
+                    <Input disabled={stockOnly} type="number" step="0.01" min="0" value={itemForm.minStock} onChange={(e) => setItemForm({ ...itemForm, minStock: e.target.value })} />
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-gray-400">{ti.costPerUnit}</p>
-                    <Input type="number" step="0.01" min="0" value={itemForm.costPerUnit} onChange={(e) => setItemForm({ ...itemForm, costPerUnit: e.target.value })} />
+                    <Input disabled={stockOnly} type="number" step="0.01" min="0" value={itemForm.costPerUnit} onChange={(e) => setItemForm({ ...itemForm, costPerUnit: e.target.value })} />
                   </div>
                 </div>
                 <div className="flex justify-between pt-2">
@@ -279,7 +284,7 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
                   </Button>
                 </div>
               </div>
-            ) : (
+            ) : may("createInventoryItem") && (
               <Button onClick={startCreateItem} className="w-full">
                 {ti.newItem}
               </Button>
@@ -306,12 +311,16 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
                         <span className="text-xs text-gray-400">{t.common.saving}</span>
                       ) : (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => startEditItem(item)}>
-                            {t.common.edit}
-                          </Button>
-                          <Button size="sm" variant="outline" className="text-red-600" onClick={() => removeItem(item.id)}>
-                            {t.common.delete}
-                          </Button>
+                          {(may("editInventoryItem") || may("editStock")) && (
+                            <Button size="sm" variant="outline" onClick={() => startEditItem(item)}>
+                              {t.common.edit}
+                            </Button>
+                          )}
+                          {may("deleteInventoryItem") && (
+                            <Button size="sm" variant="outline" className="text-red-600" onClick={() => removeItem(item.id)}>
+                              {t.common.delete}
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>
@@ -383,7 +392,7 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
                   </Button>
                 </div>
               </div>
-            ) : (
+            ) : may("createSupplier") && (
               <Button onClick={startCreateSupplier} className="w-full">
                 {ti.newSupplier}
               </Button>
@@ -409,12 +418,16 @@ const InventoryWin = ({ open, onOpenChange, restaurantId }) => {
                         <span className="text-xs text-gray-400">{t.common.saving}</span>
                       ) : (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => startEditSupplier(supplier)}>
-                            {t.common.edit}
-                          </Button>
-                          <Button size="sm" variant="outline" className="text-red-600" onClick={() => removeSupplier(supplier.id)}>
-                            {t.common.delete}
-                          </Button>
+                          {may("editSupplier") && (
+                            <Button size="sm" variant="outline" onClick={() => startEditSupplier(supplier)}>
+                              {t.common.edit}
+                            </Button>
+                          )}
+                          {may("deleteSupplier") && (
+                            <Button size="sm" variant="outline" className="text-red-600" onClick={() => removeSupplier(supplier.id)}>
+                              {t.common.delete}
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>

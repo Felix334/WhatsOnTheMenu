@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useUiLanguage } from "@/app/components/useUiLanguage";
 import { DynamicLink, DynamicLinkButton } from "@/app/components/DynamicLink";
 import UiLanguageSwitcher from "@/app/components/UiLanguageSwitcher";
+import { useStaffAccess } from "@/app/components/useStaffAccess";
 
 // Schluessel sind DB-Werte und bleiben; nur die Beschriftung wechselt.
 const typeLabels = (tk) => ({ promotion: tk.typeAktion, event: tk.typeEvent, specialDish: tk.typeTagesgericht });
@@ -18,6 +19,7 @@ function CalendarContent() {
   const searchParams = useSearchParams();
   const restaurantID = searchParams.get("restaurantID");
 
+  const { can } = useStaffAccess(restaurantID);
   const [entries, setEntries] = useState([]);
   const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -201,7 +203,7 @@ function CalendarContent() {
               </button>
             </div>
           </div>
-        ) : (
+        ) : can("createEvent") && (
           <button onClick={() => setForm({ ...EMPTY_FORM })} className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl px-4 py-3 text-sm transition-colors">
             {tk.newEntry}
           </button>
@@ -223,12 +225,16 @@ function CalendarContent() {
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
-                <button onClick={() => startEdit(entry)} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-gray-200 hover:border-gray-400 text-gray-600">
-                  {tc.edit}
-                </button>
-                <button onClick={() => remove(entry.id)} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-red-600">
-                  {tc.delete}
-                </button>
+                {can("editEvent") && (
+                  <button onClick={() => startEdit(entry)} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-gray-200 hover:border-gray-400 text-gray-600">
+                    {tc.edit}
+                  </button>
+                )}
+                {can("deleteEvent") && (
+                  <button onClick={() => remove(entry.id)} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-red-600">
+                    {tc.delete}
+                  </button>
+                )}
               </div>
             </li>
           ))}
@@ -251,7 +257,9 @@ export default function StaffCalendarPage() {
   if (!session) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">{tc.noAccess}</div>;
   }
-  if (session.user.subscription !== "Professional") {
+  // Das eigene Abo sagt nichts über Restaurants, in denen jemand nur mitarbeitet;
+  // dort entscheidet die API.
+  if (session.user.subscription !== "Professional" && !session.user.staffMemberships?.length) {
     return (
       <div>
         <div>

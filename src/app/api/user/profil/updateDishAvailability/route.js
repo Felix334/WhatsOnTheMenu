@@ -24,7 +24,7 @@ export async function POST(req) {
     }
 
     const access = await getStaffAccess(req, restaurantId);
-    if (!access || !can(access, "availability")) {
+    if (!access || !can(access, "editAvailability")) {
       return NextResponse.json({ error: "Nicht autorisiert" }, { status: 401 });
     }
 

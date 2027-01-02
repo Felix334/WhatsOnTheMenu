@@ -1,23 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getToken } from "next-auth/jwt";
-
-async function getOwnerRestaurant(token) {
-  if (!token || token.role !== "Owner") return null;
-  return prisma.restaurant.findUnique({
-    where: { ownerId: token.id },
-    select: { id: true, owner: { select: { subscription: true } } },
-  });
-}
+import { getOwnedRestaurant } from "@/lib/staffAuth";
+import { staffInviteSchema } from "@/lib/schemas/staffRole";
+import { STAFF_INCLUDE, rolesBelongToRestaurant } from "./assignments";
 
 export async function GET(req) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  const restaurant = await getOwnerRestaurant(token);
+  const restaurant = await getOwnedRestaurant(req);
   if (!restaurant) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const staff = await prisma.restaurantStaff.findMany({
     where: { restaurantId: restaurant.id },
-    include: { user: { select: { name: true, email: true, image: true } } },
+    include: STAFF_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
 
@@ -25,26 +18,28 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  const restaurant = await getOwnerRestaurant(token);
+  const restaurant = await getOwnedRestaurant(req);
   if (!restaurant) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   // Personalverwaltung ist ein Premium-Feature. Ohne diese Prüfung konnte jeder
   // Owner einladen, und die Annahme der Einladung hob den Eingeladenen
   // global auf die Rolle "Staff" — obwohl getStaffAccess ihm danach ohnehin
   // nichts erlaubt. Abo frisch aus der DB, nicht aus dem JWT.
-  if (restaurant.owner.subscription !== "Professional") {
+  if (!restaurant.isPremium) {
     return NextResponse.json({ message: "Personalverwaltung gibt es nur im Premium-Tarif" }, { status: 403 });
   }
 
-  const { email, role } = await req.json();
-
-  if (!email || !["manager", "waiter", "kitchen"].includes(role)) {
-    return NextResponse.json({ message: "Ungültige Daten" }, { status: 400 });
+  const parsed = staffInviteSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Ungültige Daten" }, { status: 400 });
   }
+  const { email, assignments } = parsed.data;
 
-  if (email === token.email) {
+  if (email.toLowerCase() === restaurant.ownerEmail?.toLowerCase()) {
     return NextResponse.json({ message: "Du kannst dich nicht selbst einladen" }, { status: 400 });
+  }
+  if (!(await rolesBelongToRestaurant(assignments, restaurant.id))) {
+    return NextResponse.json({ message: "Rolle nicht gefunden" }, { status: 400 });
   }
 
   const existingUser = await prisma.user.findUnique({
@@ -52,18 +47,23 @@ export async function POST(req) {
     select: { id: true },
   });
 
-  const entry = await prisma.restaurantStaff.upsert({
-    where: { email_restaurantId: { email, restaurantId: restaurant.id } },
-    create: {
-      email,
-      role,
-      restaurantId: restaurant.id,
-      userId: existingUser?.id ?? null,
-      approved: false,
-    },
-    update: { role },
-    include: { user: { select: { name: true, email: true } } },
-  });
-
-  return NextResponse.json({ staff: entry }, { status: 201 });
+  try {
+    const entry = await prisma.restaurantStaff.create({
+      data: {
+        email,
+        restaurantId: restaurant.id,
+        userId: existingUser?.id ?? null,
+        approved: false,
+        roleAssignments: { create: assignments },
+      },
+      include: STAFF_INCLUDE,
+    });
+    return NextResponse.json({ staff: entry }, { status: 201 });
+  } catch (error) {
+    if (error?.code === "P2002") {
+      return NextResponse.json({ message: "Diese E-Mail-Adresse ist bereits im Team. Ändere die Rollen direkt beim Mitarbeiter." }, { status: 409 });
+    }
+    console.error(error);
+    return NextResponse.json({ message: "Serverfehler" }, { status: 500 });
+  }
 }
